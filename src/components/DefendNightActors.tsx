@@ -1040,8 +1040,7 @@ export function DefendNightActorsSvg({
               {easyTap &&
               tapTarget &&
               cueAt &&
-              (!tapTarget.turned || waveBannerCueHoldMut) &&
-              !walkCueHold ? (
+              (!tapTarget.turned || waveBannerCueHoldMut) && !walkCueHold && (
                 <g className="nw-walk-cue" clipPath={walkIn ? 'url(#nw-walk-clip)' : undefined}>
                 <g
                   className="walker-target-cue"
@@ -1087,7 +1086,7 @@ export function DefendNightActorsSvg({
                   <path className="walker-cue-arrow" d={CUE_ARROW} />
                 </g>
                 </g>
-              ) : null}
+              )}
               {blasts.map((blast) => (
                 <g key={blast.key} className="defend-blast" transform={`translate(${blast.x} ${blast.y})`}>
                   <circle className="defend-blast-ring" r="26" />
