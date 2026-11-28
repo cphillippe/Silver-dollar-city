@@ -1037,7 +1037,11 @@ export function DefendNightActorsSvg({
                     </g>
                   ))
                 : null}
-              {easyTap && tapTarget && cueAt && !tapTarget.turned && !walkCueHold ? (
+              {easyTap &&
+              tapTarget &&
+              cueAt &&
+              (!tapTarget.turned || waveBannerCueHoldMut) &&
+              !walkCueHold ? (
                 <g className="nw-walk-cue" clipPath={walkIn ? 'url(#nw-walk-clip)' : undefined}>
                 <g
                   className="walker-target-cue"

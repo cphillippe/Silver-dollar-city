@@ -1984,7 +1984,7 @@ assert.equal(playerVisibleChangeItems(latestChange('1.4.601').items).length, 0, 
   assert.match(screen601, /nwWaveBannerCueProbe[\s\S]*nightWatchJumpAllowed/, '1.4.601 banner cue probe stays playtest-only')
   assert.match(screen601, /nwWaveBannerCueHoldMut[\s\S]*nightWatchJumpAllowed/, '1.4.601 cue hold mutation stays playtest-only')
   assert.match(screen601, /nwWaveBannerShotHoldMut[\s\S]*nightWatchJumpAllowed/, '1.4.601 shot hold mutation stays playtest-only')
-  assert.match(screen601, /data-nw-wave-stack/, '1.4.601 stacked unlock toast is tagged for narrow CSS')
+  assert.match(screen601, /data-nw-wave-stack=\{easy && survivedRound != null && unlockNote && waveIndex >= 23/, '1.4.601 stacked unlock toast is tagged for narrow CSS')
   assert.match(phone601, /sampleHoldShotFxVsBanner/, '1.4.601 rail sample measures lingering shot art on the banner')
   assert.match(phone601, /plantedLampOverlap/, '1.4.601 unlock toast samples planted lamp art overlap')
   assert.match(phone601, /toastVsLamp=/, '1.4.601 unlock toast ok line logs toast vs lamp overlap')

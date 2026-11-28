@@ -5008,7 +5008,7 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
               <p
                 className="nw-skill-toast nw-map-toast"
                 role="status"
-                data-nw-wave-stack={easy && survivedRound != null ? 'yes' : undefined}
+                data-nw-wave-stack={easy && survivedRound != null && unlockNote && waveIndex >= 23 ? 'yes' : undefined}
               >
                 {unlockNote}
               </p>
