@@ -1996,6 +1996,11 @@ assert.equal(playerVisibleChangeItems(latestChange('1.4.601').items).length, 0, 
   )
   assert.match(
     defend601,
+    /:not\(\[data-nw-wave-stack='yes'\]\)[\s\S]*top: 268px/,
+    '1.4.601 pre-stack 375×667 unlock toast lifts off planted map lamps',
+  )
+  assert.match(
+    defend601,
     /\.defend-page\.is-easy-watch:has\(\.nw-wave-survived\):has\(\.nw-map-toast\) \.nw-map-toast \{[\s\S]*top: 202px/,
     '1.4.601 short stacked toast stays above the clear-row lamp column',
   )

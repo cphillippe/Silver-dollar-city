@@ -5909,6 +5909,11 @@ body:has(.defend-page.is-easy-watch .nw-wave-survived):has(.defend-page.is-easy-
     padding: 4px 8px;
     line-height: 1.25;
   }
+
+  /* Pre-wave-23 unlocks keep the centered note; lift it off planted map lamps (checkNwUnlockToastBanner r18). */
+  .defend-page.is-easy-watch:has(.nw-wave-survived):has(.nw-map-toast:not([data-nw-wave-stack='yes'])) .nw-map-toast {
+    top: 268px;
+  }
 }
 
 /* Short phones: tuck the clear-row lamp stack under the unlock note with even 4px gaps (checkNwLampStackClear). */
