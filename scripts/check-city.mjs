@@ -2000,9 +2000,15 @@ assert.equal(playerVisibleChangeItems(latestChange('1.4.601').items).length, 0, 
     '1.4.601 375×667 wave unlock toast stays 14px in the left map band (r18 and r24)',
   )
   assert.match(
-    defend601,
-    /waveBannerCueHoldPlate/,
+    screen601,
+    /waveBannerCueHoldPlate =\s*\n\s*nwWaveBannerCueHoldMut && phase === 'boost' && survivedRound != null \? lastWaveCueSnapRef\.current : null/,
     '1.4.601 cue-hold mut replays the last in-wave walker cue during boost',
+  )
+  assert.match(actors601, /holdCueDrawAt/, '1.4.601 boost hold mut maps the snapped plate onto the map')
+  assert.equal(
+    /holdCueDrawAt/.test(actors601.replace(/\bholdCueDrawAt\b/g, '')),
+    false,
+    '1.4.601 mut strip hold cue replay drawAt',
   )
   assert.match(
     defend601,

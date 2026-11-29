@@ -391,11 +391,49 @@ export function DefendNightActorsSvg({
   const drawAt = (raider: Raider) => (walkIn ? walkIn.drawAt(raider) : raiderAt(raider))
   const holdCueSnap =
     waveSurvivedHold && waveBannerCueHoldMut && waveBannerCueHoldPlate ? waveBannerCueHoldPlate : null
-  const cueWalker = tapTarget ?? (holdCueSnap ? holdCueSnap : null)
-  const cueAt = tapTarget ? drawAt(tapTarget) : holdCueSnap ? { x: holdCueSnap.x, y: holdCueSnap.y } : null
+  const holdCueDrawAt = holdCueSnap ? { x: holdCueSnap.x, y: holdCueSnap.y } : null
+  const cueAt = tapTarget ? drawAt(tapTarget) : null
   void bannerCueProbePlate
   const walkCueHold = waveSurvivedHold && !waveBannerCueHoldMut
   const shotFxHold = waveSurvivedHold && !waveBannerShotHoldMut
+  const walkerCueBody = (walker: { gait?: Raider['gait']; boss?: boolean }) => (
+    <>
+      <circle className="walker-cue-pad" cy={PATH_WALKER_FACE_DY} r={CUE_RING_R} />
+      <circle className="walker-cue-under" cy={PATH_WALKER_FACE_DY} r={CUE_RING_R} />
+      <circle
+        className={`walker-cue-ring${cueNudge ? ' is-cue-nudge' : ''}`}
+        cy={PATH_WALKER_FACE_DY}
+        r={CUE_RING_R}
+      />
+      <circle className="walker-cue-pulse" cy={PATH_WALKER_FACE_DY} r={CUE_RING_R + FACE_HALF * 0.22} />
+      {walker.gait === 'fast' ? (
+        <g className="walker-cue-streaks" aria-hidden>
+          <path d={`M${CUE_RING_R + 16} ${PATH_WALKER_FACE_DY - 14} l34 -8`} />
+          <path d={`M${CUE_RING_R + 12} ${PATH_WALKER_FACE_DY + 2} l40 2`} />
+          <path d={`M${CUE_RING_R + 18} ${PATH_WALKER_FACE_DY + 16} l28 10`} />
+        </g>
+      ) : null}
+      {walker.gait === 'tough' ? (
+        <g aria-hidden>
+          <ellipse
+            className="walker-cue-shoulders"
+            cx={-(CUE_RING_R + 16)}
+            cy={PATH_WALKER_FACE_DY}
+            rx="16"
+            ry="24"
+          />
+          <ellipse
+            className="walker-cue-shoulders"
+            cx={CUE_RING_R + 16}
+            cy={PATH_WALKER_FACE_DY}
+            rx="16"
+            ry="24"
+          />
+        </g>
+      ) : null}
+      <path className="walker-cue-arrow" d={CUE_ARROW} />
+    </>
+  )
   const walkers = raiders.map((raider) => {
     const held = walkIn ? walkIn.held(raider) : false
     const entering = walkIn ? walkIn.entering(raider) : false
@@ -1048,56 +1086,45 @@ export function DefendNightActorsSvg({
                     </g>
                   ))
                 : null}
-              {(easyTap || holdCueSnap) &&
-              cueWalker &&
-              cueAt &&
-              (!cueWalker.turned || waveBannerCueHoldMut) && !walkCueHold && (
-                <g className="nw-walk-cue" clipPath={walkIn ? 'url(#nw-walk-clip)' : undefined}>
-                <g
-                  className="walker-target-cue"
-                  data-cue="target"
-                  data-cue-gait={cueWalker.boss ? 'boss' : cueWalker.gait && cueWalker.gait !== 'plain' ? cueWalker.gait : 'plain'}
-                  transform={`translate(${cueAt.x} ${cueAt.y})`}
-                  aria-hidden
-                  pointerEvents="none"
-                >
-                  <circle className="walker-cue-pad" cy={PATH_WALKER_FACE_DY} r={CUE_RING_R} />
-                  <circle className="walker-cue-under" cy={PATH_WALKER_FACE_DY} r={CUE_RING_R} />
-                  <circle
-                    className={`walker-cue-ring${cueNudge ? ' is-cue-nudge' : ''}`}
-                    cy={PATH_WALKER_FACE_DY}
-                    r={CUE_RING_R}
-                  />
-                  <circle className="walker-cue-pulse" cy={PATH_WALKER_FACE_DY} r={CUE_RING_R + FACE_HALF * 0.22} />
-                  {cueWalker.gait === 'fast' ? (
-                    <g className="walker-cue-streaks" aria-hidden>
-                      <path d={`M${CUE_RING_R + 16} ${PATH_WALKER_FACE_DY - 14} l34 -8`} />
-                      <path d={`M${CUE_RING_R + 12} ${PATH_WALKER_FACE_DY + 2} l40 2`} />
-                      <path d={`M${CUE_RING_R + 18} ${PATH_WALKER_FACE_DY + 16} l28 10`} />
+              {((easyTap && tapTarget && cueAt && !tapTarget.turned) ||
+                (holdCueSnap && holdCueDrawAt && !holdCueSnap.turned)) && !walkCueHold ? (
+                <>
+                  {easyTap && tapTarget && cueAt && !tapTarget.turned ? (
+                    <g className="nw-walk-cue" clipPath={walkIn ? 'url(#nw-walk-clip)' : undefined}>
+                      <g
+                        className="walker-target-cue"
+                        data-cue="target"
+                        data-cue-gait={tapTarget.boss ? 'boss' : tapTarget.gait && tapTarget.gait !== 'plain' ? tapTarget.gait : 'plain'}
+                        transform={`translate(${cueAt.x} ${cueAt.y})`}
+                        aria-hidden
+                        pointerEvents="none"
+                      >
+                        {walkerCueBody(tapTarget)}
+                      </g>
                     </g>
                   ) : null}
-                  {cueWalker.gait === 'tough' ? (
-                    <g aria-hidden>
-                      <ellipse
-                        className="walker-cue-shoulders"
-                        cx={-(CUE_RING_R + 16)}
-                        cy={PATH_WALKER_FACE_DY}
-                        rx="16"
-                        ry="24"
-                      />
-                      <ellipse
-                        className="walker-cue-shoulders"
-                        cx={CUE_RING_R + 16}
-                        cy={PATH_WALKER_FACE_DY}
-                        rx="16"
-                        ry="24"
-                      />
+                  {holdCueSnap && holdCueDrawAt && !holdCueSnap.turned ? (
+                    <g className="nw-walk-cue" clipPath={walkIn ? 'url(#nw-walk-clip)' : undefined}>
+                      <g
+                        className="walker-target-cue"
+                        data-cue="target"
+                        data-cue-gait={
+                          holdCueSnap.boss
+                            ? 'boss'
+                            : holdCueSnap.gait && holdCueSnap.gait !== 'plain'
+                              ? holdCueSnap.gait
+                              : 'plain'
+                        }
+                        transform={`translate(${holdCueDrawAt.x} ${holdCueDrawAt.y})`}
+                        aria-hidden
+                        pointerEvents="none"
+                      >
+                        {walkerCueBody(holdCueSnap)}
+                      </g>
                     </g>
                   ) : null}
-                  <path className="walker-cue-arrow" d={CUE_ARROW} />
-                </g>
-                </g>
-              )}
+                </>
+              ) : null}
               {blasts.map((blast) => (
                 <g key={blast.key} className="defend-blast" transform={`translate(${blast.x} ${blast.y})`}>
                   <circle className="defend-blast-ring" r="26" />
