@@ -1996,7 +1996,7 @@ assert.equal(playerVisibleChangeItems(latestChange('1.4.601').items).length, 0, 
   )
   assert.match(
     defend601,
-    /:not\(\[data-nw-wave-stack='yes'\]\)[\s\S]*top: 268px/,
+    /:not\(\[data-nw-wave-stack='yes'\]\)[\s\S]*top: 318px/,
     '1.4.601 pre-stack 375×667 unlock toast lifts off planted map lamps',
   )
   assert.match(
