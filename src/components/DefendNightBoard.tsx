@@ -54,6 +54,14 @@ export type DefendNightBoardProps = Omit<DefendNightSkyProps, 'children'> &
     waveBannerShotHoldMut?: boolean
     /** Playtest: last in-wave plate point for the rail cue probe (position only, no extra ring). */
     bannerCueProbePlate?: { x: number; y: number } | null
+    /** Playtest: replay the last in-wave walker cue on the banner during cue-hold mut. */
+    waveBannerCueHoldPlate?: {
+      x: number
+      y: number
+      gait?: string
+      boss?: boolean
+      turned?: string | boolean
+    } | null
     /** Easy phone camera (#818). Plate px are `s0`, the world is zoomed by `z` and panned by `tx, ty`. */
     cam?: { s0: number; z: number; tx: number; ty: number }
   }
@@ -442,6 +450,7 @@ export function DefendNightBoard(props: DefendNightBoardProps) {
     waveBannerCueHoldMut = false,
     waveBannerShotHoldMut = false,
     bannerCueProbePlate = null,
+    waveBannerCueHoldPlate = null,
     map, roadD, porchCandy, roadLabel, mapFeatures, pops, mapId, walkIn, cam,
   } = props
   const walkerAim = useRef<{ id: number; point: { x: number; y: number } | null; pointerType: string } | null>(null)
@@ -741,6 +750,7 @@ export function DefendNightBoard(props: DefendNightBoardProps) {
           waveBannerCueHoldMut={waveBannerCueHoldMut}
           waveBannerShotHoldMut={waveBannerShotHoldMut}
           bannerCueProbePlate={bannerCueProbePlate}
+          waveBannerCueHoldPlate={waveBannerCueHoldPlate}
         />
       </DefendNightSky>
       {cam ? cardPortal(towerCard) : towerCard}

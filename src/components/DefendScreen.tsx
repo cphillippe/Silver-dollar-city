@@ -958,6 +958,13 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
   const camFirstRef = useRef<{ x: number; y: number } | null>(null)
   const camCuePlateRef = useRef<{ x: number; y: number } | null>(null)
   const lastCuePlateRef = useRef<{ x: number; y: number } | null>(null)
+  const lastWaveCueSnapRef = useRef<{
+    x: number
+    y: number
+    gait?: string
+    boss?: boolean
+    turned?: string | boolean
+  } | null>(null)
   const camLastTouchAt = useRef(-Infinity)
   const camPointerDown = useRef(0)
   const [camDims, setCamDims] = useState<{ W: number; H: number; top: number } | null>(null)
@@ -4186,11 +4193,21 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
     typeof window !== 'undefined' &&
     new URLSearchParams(jumpSearch).get('nwWaveBannerShotHoldMut') === '1' &&
     nwPlaytestJump
-  if (nwWaveBannerCueProbe && midWave && easyTap && tapAt && tapTarget && !walkInHeld(tapTarget, walkNow)) {
-    lastCuePlateRef.current = { x: tapAt.x, y: tapAt.y }
+  if (midWave && easyTap && tapAt && tapTarget && !walkInHeld(tapTarget, walkNow)) {
+    const snap = {
+      x: tapAt.x,
+      y: tapAt.y,
+      gait: tapTarget.gait,
+      boss: tapTarget.boss,
+      turned: tapTarget.turned,
+    }
+    lastWaveCueSnapRef.current = snap
+    if (nwWaveBannerCueProbe) lastCuePlateRef.current = { x: tapAt.x, y: tapAt.y }
   }
   const bannerCueProbePlate =
     nwWaveBannerCueProbe && phase === 'boost' && survivedRound != null ? lastCuePlateRef.current : null
+  const waveBannerCueHoldPlate =
+    nwWaveBannerCueHoldMut && phase === 'boost' && survivedRound != null ? lastWaveCueSnapRef.current : null
   const playtestBare =
     easy &&
     nightWatchLampCap(jumpSearch) === 0 &&
@@ -4870,6 +4887,7 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
                   waveBannerCueHoldMut={nwWaveBannerCueHoldMut}
                   waveBannerShotHoldMut={nwWaveBannerShotHoldMut}
                   bannerCueProbePlate={bannerCueProbePlate}
+                  waveBannerCueHoldPlate={waveBannerCueHoldPlate}
                   fireBest={fireBest}
                   fireAtRaider={fireAtRaider}
                   easyTap={easyTap}
@@ -5008,6 +5026,9 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
               <p
                 className="nw-skill-toast nw-map-toast"
                 role="status"
+                data-nw-unlock-toast={
+                  easy && survivedRound != null && unlockNote && waveIndex >= 17 ? 'yes' : undefined
+                }
                 data-nw-wave-stack={easy && survivedRound != null && unlockNote && waveIndex >= 23 ? 'yes' : undefined}
               >
                 {unlockNote}

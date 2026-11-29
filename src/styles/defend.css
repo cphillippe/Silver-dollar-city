@@ -5895,9 +5895,9 @@ body:has(.defend-page.is-easy-watch .nw-wave-survived):has(.defend-page.is-easy-
   }
 }
 
-/* 375×667: pin the unlock toast in the left map band (r18 + r24; checkNwUnlockToastBanner toastVsLamp). */
+/* 375×667: pin wave-unlock toasts only — map notes stay centered (checkMapNote r8). */
 @media (max-height: 720px) and (max-width: 375px) {
-  .defend-page.is-easy-watch:has(.nw-wave-survived):has(.nw-map-toast) .nw-map-toast {
+  .defend-page.is-easy-watch:has(.nw-wave-survived) .nw-map-toast[data-nw-unlock-toast='yes'] {
     top: 188px;
     left: 6px;
     right: auto;

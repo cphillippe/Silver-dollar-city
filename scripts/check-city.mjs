@@ -1985,14 +1985,24 @@ assert.equal(playerVisibleChangeItems(latestChange('1.4.601').items).length, 0, 
   assert.match(screen601, /nwWaveBannerCueHoldMut[\s\S]*nightWatchJumpAllowed/, '1.4.601 cue hold mutation stays playtest-only')
   assert.match(screen601, /nwWaveBannerShotHoldMut[\s\S]*nightWatchJumpAllowed/, '1.4.601 shot hold mutation stays playtest-only')
   assert.match(screen601, /data-nw-wave-stack=\{easy && survivedRound != null && unlockNote && waveIndex >= 23/, '1.4.601 stacked unlock toast is tagged for narrow CSS')
+  assert.match(
+    screen601,
+    /data-nw-unlock-toast=\{\s*easy && survivedRound != null && unlockNote && waveIndex >= 17/,
+    '1.4.601 wave unlock toast is tagged apart from map notes',
+  )
   assert.match(phone601, /sampleHoldShotFxVsBanner/, '1.4.601 rail sample measures lingering shot art on the banner')
   assert.match(phone601, /plantedLampOverlap/, '1.4.601 unlock toast samples planted lamp art overlap')
   assert.match(phone601, /toastVsLamp=/, '1.4.601 unlock toast ok line logs toast vs lamp overlap')
   assert.match(phone601, /height <= 667 && width <= 375 && maxOv\.toastLamp > 0/, '1.4.601 short phones fail when toast covers a planted lamp')
   assert.match(
     defend601,
-    /@media \(max-height: 720px\) and \(max-width: 375px\)[\s\S]*:has\(\.nw-map-toast\) \.nw-map-toast \{[\s\S]*top: 188px[\s\S]*max-width: 132px[\s\S]*font-size: 14px/,
-    '1.4.601 375×667 unlock toast stays 14px in the left map band (r18 and r24)',
+    /@media \(max-height: 720px\) and \(max-width: 375px\)[\s\S]*data-nw-unlock-toast='yes'[\s\S]*top: 188px[\s\S]*max-width: 132px[\s\S]*font-size: 14px/,
+    '1.4.601 375×667 wave unlock toast stays 14px in the left map band (r18 and r24)',
+  )
+  assert.match(
+    defend601,
+    /waveBannerCueHoldPlate/,
+    '1.4.601 cue-hold mut replays the last in-wave walker cue during boost',
   )
   assert.match(
     defend601,
