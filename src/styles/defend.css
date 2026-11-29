@@ -5895,10 +5895,9 @@ body:has(.defend-page.is-easy-watch .nw-wave-survived):has(.defend-page.is-easy-
   }
 }
 
-/* 375×667: pin the stacked unlock toast in the left map band (not the r8 map-note band). */
+/* 375×667: pin the unlock toast in the left map band (r18 + r24; checkNwUnlockToastBanner toastVsLamp). */
 @media (max-height: 720px) and (max-width: 375px) {
-  .defend-page.is-easy-watch:has(.nw-wave-survived):has(.nw-map-toast[data-nw-wave-stack='yes'])
-    .nw-map-toast[data-nw-wave-stack='yes'] {
+  .defend-page.is-easy-watch:has(.nw-wave-survived):has(.nw-map-toast) .nw-map-toast {
     top: 188px;
     left: 6px;
     right: auto;
@@ -5908,11 +5907,6 @@ body:has(.defend-page.is-easy-watch .nw-wave-survived):has(.defend-page.is-easy-
     font-size: 14px;
     padding: 4px 8px;
     line-height: 1.25;
-  }
-
-  /* Pre-wave-23 unlocks keep the centered note; lift it off planted map lamps (checkNwUnlockToastBanner r18). */
-  .defend-page.is-easy-watch:has(.nw-wave-survived):has(.nw-map-toast:not([data-nw-wave-stack='yes'])) .nw-map-toast {
-    top: 318px;
   }
 }
 

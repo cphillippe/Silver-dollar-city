@@ -1991,13 +1991,8 @@ assert.equal(playerVisibleChangeItems(latestChange('1.4.601').items).length, 0, 
   assert.match(phone601, /height <= 667 && width <= 375 && maxOv\.toastLamp > 0/, '1.4.601 short phones fail when toast covers a planted lamp')
   assert.match(
     defend601,
-    /@media \(max-height: 720px\) and \(max-width: 375px\)[\s\S]*data-nw-wave-stack='yes'[\s\S]*top: 188px[\s\S]*max-width: 132px[\s\S]*font-size: 14px/,
-    '1.4.601 375×667 stacked unlock toast stays 14px in the banner gap clear of dock lamps',
-  )
-  assert.match(
-    defend601,
-    /:not\(\[data-nw-wave-stack='yes'\]\)[\s\S]*top: 318px/,
-    '1.4.601 pre-stack 375×667 unlock toast lifts off planted map lamps',
+    /@media \(max-height: 720px\) and \(max-width: 375px\)[\s\S]*:has\(\.nw-map-toast\) \.nw-map-toast \{[\s\S]*top: 188px[\s\S]*max-width: 132px[\s\S]*font-size: 14px/,
+    '1.4.601 375×667 unlock toast stays 14px in the left map band (r18 and r24)',
   )
   assert.match(
     defend601,
