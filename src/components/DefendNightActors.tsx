@@ -299,8 +299,24 @@ export function DefendNightActorsSvg({
   lampRise = {},
   spawnLog = false,
   cueNudge = false,
+  waveSurvivedHold = false,
+  waveBannerCueHoldMut = false,
+  waveBannerShotHoldMut = false,
+  bannerCueProbePlate = null,
+  waveBannerCueHoldPlate = null,
 }: Omit<DefendNightActorsProps, 'tapPos' | 'fireBest' | 'tapJuice' | 'easy' | 'onBoostTower'> & {
   easy: boolean
+  waveSurvivedHold?: boolean
+  waveBannerCueHoldMut?: boolean
+  waveBannerShotHoldMut?: boolean
+  bannerCueProbePlate?: { x: number; y: number } | null
+  waveBannerCueHoldPlate?: {
+    x: number
+    y: number
+    gait?: Raider['gait']
+    boss?: boolean
+    turned?: string | boolean
+  } | null
 }) {
   const spawnSeen = useRef(new Set<string>())
   const faceAim = useRef<{ id: number; point: { x: number; y: number } | null; pointerType: string } | null>(null)
@@ -373,7 +389,51 @@ export function DefendNightActorsSvg({
   const candlePairs = candleLinks(candlePlants)
   const rowHead = new Map(candleRowHeads(candlePlants).map((head) => [head.id, head.mark]))
   const drawAt = (raider: Raider) => (walkIn ? walkIn.drawAt(raider) : raiderAt(raider))
+  const holdCueSnap =
+    waveSurvivedHold && waveBannerCueHoldMut && waveBannerCueHoldPlate ? waveBannerCueHoldPlate : null
+  const holdCueDrawAt = holdCueSnap ? { x: holdCueSnap.x, y: holdCueSnap.y } : null
   const cueAt = tapTarget ? drawAt(tapTarget) : null
+  void bannerCueProbePlate
+  const walkCueHold = waveSurvivedHold && !waveBannerCueHoldMut
+  const shotFxHold = waveSurvivedHold && !waveBannerShotHoldMut
+  const walkerCueBody = (walker: { gait?: Raider['gait']; boss?: boolean }) => (
+    <>
+      <circle className="walker-cue-pad" cy={PATH_WALKER_FACE_DY} r={CUE_RING_R} />
+      <circle className="walker-cue-under" cy={PATH_WALKER_FACE_DY} r={CUE_RING_R} />
+      <circle
+        className={`walker-cue-ring${cueNudge ? ' is-cue-nudge' : ''}`}
+        cy={PATH_WALKER_FACE_DY}
+        r={CUE_RING_R}
+      />
+      <circle className="walker-cue-pulse" cy={PATH_WALKER_FACE_DY} r={CUE_RING_R + FACE_HALF * 0.22} />
+      {walker.gait === 'fast' ? (
+        <g className="walker-cue-streaks" aria-hidden>
+          <path d={`M${CUE_RING_R + 16} ${PATH_WALKER_FACE_DY - 14} l34 -8`} />
+          <path d={`M${CUE_RING_R + 12} ${PATH_WALKER_FACE_DY + 2} l40 2`} />
+          <path d={`M${CUE_RING_R + 18} ${PATH_WALKER_FACE_DY + 16} l28 10`} />
+        </g>
+      ) : null}
+      {walker.gait === 'tough' ? (
+        <g aria-hidden>
+          <ellipse
+            className="walker-cue-shoulders"
+            cx={-(CUE_RING_R + 16)}
+            cy={PATH_WALKER_FACE_DY}
+            rx="16"
+            ry="24"
+          />
+          <ellipse
+            className="walker-cue-shoulders"
+            cx={CUE_RING_R + 16}
+            cy={PATH_WALKER_FACE_DY}
+            rx="16"
+            ry="24"
+          />
+        </g>
+      ) : null}
+      <path className="walker-cue-arrow" d={CUE_ARROW} />
+    </>
+  )
   const walkers = raiders.map((raider) => {
     const held = walkIn ? walkIn.held(raider) : false
     const entering = walkIn ? walkIn.entering(raider) : false
@@ -1006,70 +1066,64 @@ export function DefendNightActorsSvg({
               ) : (
                 walkers
               )}
-              {shots.map((shot) => (
-                <g className="defend-shot" key={shot.key}>
-                  <line
-                    className="defend-beam-halo"
-                    x1={shot.from.x}
-                    y1={shot.from.y}
-                    x2={shot.to.x}
-                    y2={shot.to.y}
-                  />
-                  <line
-                    className="defend-beam"
-                    x1={shot.from.x}
-                    y1={shot.from.y}
-                    x2={shot.to.x}
-                    y2={shot.to.y}
-                  />
-                </g>
-              ))}
-              {easyTap && tapTarget && cueAt && !tapTarget.turned ? (
-                <g className="nw-walk-cue" clipPath={walkIn ? 'url(#nw-walk-clip)' : undefined}>
-                <g
-                  className="walker-target-cue"
-                  data-cue="target"
-                  data-cue-gait={tapTarget.boss ? 'boss' : tapTarget.gait && tapTarget.gait !== 'plain' ? tapTarget.gait : 'plain'}
-                  transform={`translate(${cueAt.x} ${cueAt.y})`}
-                  aria-hidden
-                  pointerEvents="none"
-                >
-                  <circle className="walker-cue-pad" cy={PATH_WALKER_FACE_DY} r={CUE_RING_R} />
-                  <circle className="walker-cue-under" cy={PATH_WALKER_FACE_DY} r={CUE_RING_R} />
-                  <circle
-                    className={`walker-cue-ring${cueNudge ? ' is-cue-nudge' : ''}`}
-                    cy={PATH_WALKER_FACE_DY}
-                    r={CUE_RING_R}
-                  />
-                  <circle className="walker-cue-pulse" cy={PATH_WALKER_FACE_DY} r={CUE_RING_R + FACE_HALF * 0.22} />
-                  {tapTarget.gait === 'fast' ? (
-                    <g className="walker-cue-streaks" aria-hidden>
-                      <path d={`M${CUE_RING_R + 16} ${PATH_WALKER_FACE_DY - 14} l34 -8`} />
-                      <path d={`M${CUE_RING_R + 12} ${PATH_WALKER_FACE_DY + 2} l40 2`} />
-                      <path d={`M${CUE_RING_R + 18} ${PATH_WALKER_FACE_DY + 16} l28 10`} />
-                    </g>
-                  ) : null}
-                  {tapTarget.gait === 'tough' ? (
-                    <g aria-hidden>
-                      <ellipse
-                        className="walker-cue-shoulders"
-                        cx={-(CUE_RING_R + 16)}
-                        cy={PATH_WALKER_FACE_DY}
-                        rx="16"
-                        ry="24"
+              {!shotFxHold
+                ? shots.map((shot) => (
+                    <g className="defend-shot" key={shot.key}>
+                      <line
+                        className="defend-beam-halo"
+                        x1={shot.from.x}
+                        y1={shot.from.y}
+                        x2={shot.to.x}
+                        y2={shot.to.y}
                       />
-                      <ellipse
-                        className="walker-cue-shoulders"
-                        cx={CUE_RING_R + 16}
-                        cy={PATH_WALKER_FACE_DY}
-                        rx="16"
-                        ry="24"
+                      <line
+                        className="defend-beam"
+                        x1={shot.from.x}
+                        y1={shot.from.y}
+                        x2={shot.to.x}
+                        y2={shot.to.y}
                       />
                     </g>
+                  ))
+                : null}
+              {((easyTap && tapTarget && cueAt && !tapTarget.turned) ||
+                (holdCueSnap && holdCueDrawAt && !holdCueSnap.turned)) && !walkCueHold ? (
+                <>
+                  {easyTap && tapTarget && cueAt && !tapTarget.turned ? (
+                    <g className="nw-walk-cue" clipPath={walkIn ? 'url(#nw-walk-clip)' : undefined}>
+                      <g
+                        className="walker-target-cue"
+                        data-cue="target"
+                        data-cue-gait={tapTarget.boss ? 'boss' : tapTarget.gait && tapTarget.gait !== 'plain' ? tapTarget.gait : 'plain'}
+                        transform={`translate(${cueAt.x} ${cueAt.y})`}
+                        aria-hidden
+                        pointerEvents="none"
+                      >
+                        {walkerCueBody(tapTarget)}
+                      </g>
+                    </g>
                   ) : null}
-                  <path className="walker-cue-arrow" d={CUE_ARROW} />
-                </g>
-                </g>
+                  {holdCueSnap && holdCueDrawAt && !holdCueSnap.turned ? (
+                    <g className="nw-walk-cue" clipPath={walkIn ? 'url(#nw-walk-clip)' : undefined}>
+                      <g
+                        className="walker-target-cue"
+                        data-cue="target"
+                        data-cue-gait={
+                          holdCueSnap.boss
+                            ? 'boss'
+                            : holdCueSnap.gait && holdCueSnap.gait !== 'plain'
+                              ? holdCueSnap.gait
+                              : 'plain'
+                        }
+                        transform={`translate(${holdCueDrawAt.x} ${holdCueDrawAt.y})`}
+                        aria-hidden
+                        pointerEvents="none"
+                      >
+                        {walkerCueBody(holdCueSnap)}
+                      </g>
+                    </g>
+                  ) : null}
+                </>
               ) : null}
               {blasts.map((blast) => (
                 <g key={blast.key} className="defend-blast" transform={`translate(${blast.x} ${blast.y})`}>
@@ -1102,17 +1156,19 @@ export function DefendNightActorsSvg({
                   ) : null}
                 </g>
               ))}
-              <g className="defend-shot-flashes" pointerEvents="none">
-                {shots.map((shot) => (
-                  <circle
-                    key={`flash-${shot.key}`}
-                    className="defend-face-flash"
-                    cx={shot.to.x}
-                    cy={shot.to.y}
-                    r={PATH_WALKER_FACE_U * 0.42}
-                  />
-                ))}
-              </g>
+              {!shotFxHold ? (
+                <g className="defend-shot-flashes" pointerEvents="none">
+                  {shots.map((shot) => (
+                    <circle
+                      key={`flash-${shot.key}`}
+                      className="defend-face-flash"
+                      cx={shot.to.x}
+                      cy={shot.to.y}
+                      r={PATH_WALKER_FACE_U * 0.42}
+                    />
+                  ))}
+                </g>
+              ) : null}
 
     </>
   )
