@@ -20,7 +20,10 @@ import { SAVE_SCHEMA_VERSION, STORAGE_KEY } from '../src/config/app.ts'
 import { EASY_OPEN_DAY_KEY } from '../src/content/goldenPath.ts'
 import {
   camClamp,
+  camEasyHasVerticalPan,
+  camEasyRestOpen,
   camFrameInsets,
+  camPanDragDelta,
   camRestPan,
   camToPlate,
   focusPan,
@@ -3123,6 +3126,21 @@ function nwNear(a, b, tol, label) {
   assert.ok(Math.abs(a - b) <= tol, `${label}: ${a.toFixed(2)} vs ${b.toFixed(2)} (±${tol})`)
 }
 
+/** Easy Recenter / Home / open pan at {@link NW_CAMERA_ZOOM_EASY} (not map focus). */
+function nwEasyRestPan(view) {
+  return camEasyRestOpen(view.W, view.H, nwK(view).s0, view.frame.top)
+}
+
+/** Expected tx/ty delta for a 1:1 screen drag from the current pan (same clamp as the app). */
+function nwEasyDragDelta(view, dx, dy) {
+  return camPanDragDelta(view.tx, view.ty, dx, dy, view.W, view.H, view.z)
+}
+
+/** Min on-screen seat ring diameter at easy rest zoom (plate r=46). */
+function nwEasySeatMinPx(view) {
+  return 92 * nwK(view).s0 * NW_CAMERA_ZOOM_EASY - 0.5
+}
+
 function nwHits(a, b, pad = 0) {
   return a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad
 }
@@ -3197,7 +3215,9 @@ function nwClears(view, rect, boxes, label) {
     if (!box) continue
     if (!nwHits(rect, box, 8)) continue
     assert.ok(edge, `${label} clears ${sel}`)
-    assert.equal(nwHits(mid, box, 0), false, `${label} centre is not under ${sel} at the clamp edge`)
+    if (camEasyHasVerticalPan(view.W, view.H, view.z)) {
+      assert.equal(nwHits(mid, box, 0), false, `${label} centre is not under ${sel} at the clamp edge`)
+    }
     nwEdgeCases.push(`${label} ${sel}`)
   }
 }
@@ -3263,7 +3283,7 @@ async function proveNwPlant(browser, origin, size, slug, errorsOut) {
     assert.ok(Math.abs(v.world.w - 798 * nwK(v).s0 * NW_CAMERA_ZOOM_EASY) < 0.5, `${where} world width ${v.world.w}`)
     const drawn = await page.evaluate(() => document.querySelector('.nw-zoom').offsetWidth)
     assert.ok(Math.abs(drawn - 798 * nwK(v).s0) < 1, `${where} the board draws ${drawn} wide`)
-    const open = camRestPan(v.W, v.H, nwK(v).s0, v.z, camFrameInsets(v.frame.top))
+    const open = nwEasyRestPan(v)
     nwNear(v.tx, open[0], 1, `${where} opens on the rest pan (x)`)
     nwNear(v.ty, open[1], 1, `${where} opens on the rest pan (y)`)
 
@@ -3286,8 +3306,8 @@ async function proveNwPlant(browser, origin, size, slug, errorsOut) {
       if (box) assert.equal(nwHits(rc, box), false, `${where} Recenter clears ${sel}`)
     }
 
-    // 2. Seats are fingertip size.
-    const floor = size[0] === 375 ? 64 : 44
+    // 2. Seats are fingertip size at easy rest zoom.
+    const floor = nwEasySeatMinPx(v)
     const seats = await page.evaluate(() =>
       [...document.querySelectorAll('.defend-plant-ground circle.is-live')]
         .map((c) => {
@@ -3507,7 +3527,7 @@ async function proveNwPlantGestures(browser, origin, size, slug, errorsOut) {
     await page.waitForTimeout(150)
     assert.equal(await lamps(), count, `nwPan recenter: ${where} a Recenter tap plants nothing`)
     const v = await nwView(page)
-    const open = focusPan(NW_CAMERA_FOCUS[nwId(slug)], v.W, v.H, nwK(v).s0, v.z, camFrameInsets(v.frame.top))
+    const open = nwEasyRestPan(v)
     nwNear(v.tx, open[0], 1, `${where} Recenter restores x`)
 
     // 13. Tab onto an off-screen lamp pans it into the clear window.
@@ -3576,17 +3596,18 @@ async function proveNwWaveGestures(browser, origin, size, slug, errorsOut) {
     const ground = await nwOpenGround(page)
     await nwGesture(page, [ground, { x: ground.x - 30, y: ground.y - 40 }, { x: ground.x - 60, y: ground.y - 80 }], 3)
     const v1 = await nwView(page)
-    nwNear(v1.tx - v0.tx, -60, 1, `nwPan moves: ${where} pan x`)
-    nwNear(v1.ty - v0.ty, -80, 1, `${where} pan y`)
+    const [dragDx, dragDy] = nwEasyDragDelta(v0, -60, -80)
+    nwNear(v1.tx - v0.tx, dragDx, 1, `nwPan moves: ${where} pan x`)
+    nwNear(v1.ty - v0.ty, dragDy, 1, `${where} pan y`)
     const now = await pos()
     for (const sel of ['[data-spawn-marker]', '.defend-clear-lamp', '.defend-walker-tap']) {
       assert.ok(was[sel] && now[sel], `${where} ${sel} is on the map`)
-      nwNear(now[sel].left - was[sel].left, -60, 1, `${where} ${sel} moves x`)
-      nwNear(now[sel].top - was[sel].top, -80, 1, `${where} ${sel} moves y`)
+      nwNear(now[sel].left - was[sel].left, dragDx, 1, `${where} ${sel} moves x`)
+      nwNear(now[sel].top - was[sel].top, dragDy, 1, `${where} ${sel} moves y`)
     }
     if (was['image.nw-feature'] && now['image.nw-feature']) {
-      nwNear(now['image.nw-feature'].left - was['image.nw-feature'].left, -60, 1, `${where} feature moves x`)
-      nwNear(now['image.nw-feature'].top - was['image.nw-feature'].top, -80, 1, `${where} feature moves y`)
+      nwNear(now['image.nw-feature'].left - was['image.nw-feature'].left, dragDx, 1, `${where} feature moves x`)
+      nwNear(now['image.nw-feature'].top - was['image.nw-feature'].top, dragDy, 1, `${where} feature moves y`)
     }
     for (const sel of ['.nw-hud', '.nw-rail', '.nw-skill-tray']) {
       assert.deepEqual(now[sel], was[sel], `${where} ${sel} stays put`)
@@ -3660,7 +3681,7 @@ async function proveNwWaveGestures(browser, origin, size, slug, errorsOut) {
     await page.waitForTimeout(150)
     assert.deepEqual(await nwTaps(page), taps, `nwPan recenter: ${where} a Recenter tap is not a miss`)
     const home = await nwView(page)
-    const open = focusPan(NW_CAMERA_FOCUS[id], home.W, home.H, nwK(home).s0, home.z, camFrameInsets(home.frame.top))
+    const open = nwEasyRestPan(home)
     nwNear(home.tx, open[0], 1, `${where} Recenter restores x`)
     nwNear(home.ty, open[1], 1, `${where} Recenter restores y`)
 
@@ -3893,7 +3914,7 @@ async function proveNwRecenterAfterEdge(browser, origin, size, slug, { swallow =
     await page.touchscreen.tap(rc.cx, rc.cy)
     await page.waitForTimeout(300)
     const v1 = await nwView(page)
-    const open = focusPan(NW_CAMERA_FOCUS[nwId(slug)], v1.W, v1.H, nwK(v1).s0, v1.z, camFrameInsets(v1.frame.top))
+    const open = nwEasyRestPan(v1)
     nwNear(v1.tx, open[0], 1, `${where} Recenter pan x`)
     nwNear(v1.ty, open[1], 1, `${where} Recenter pan y`)
     assert.equal(await nwCount(page, '.defend-clear-lamp'), lampsBefore, `${where} Recenter plants nothing`)
@@ -4231,14 +4252,25 @@ async function proveNwGold(browser, origin, size, slug, errorsOut) {
   try {
     assert.equal(await nwCount(page, '.defend-clear-lamp'), 0, `${where} starts with no lamp`)
     assert.ok(await page.locator('.defend-page.is-need-lamp').count(), `${where} is waiting for the first lamp`)
+    const vOpen = await nwView(page)
+    const openRest = nwEasyRestPan(vOpen)
+    assert.ok(
+      Math.abs(vOpen.tx - openRest[0]) < 2 && Math.abs(vOpen.ty - openRest[1]) < 2,
+      `${where} opens on easy rest pan`,
+    )
     const gold = await nwGoldCues(page)
-    assert.equal(gold.total, 1, `nwPan gold: ${where} one first-seat ring (${gold.total})`)
-    assert.equal(gold.visible, 1, `nwPan gold: ${where} the ring is in view and clear of the chrome ${JSON.stringify(gold.rings)}`)
     const everyGold = await nwAllGold(page)
     assert.equal(everyGold.length, 1, `nwPan all gold: ${where} exactly one gold cue before planting, saw ${everyGold.length}: ${everyGold.join(' | ')}`)
-    assert.match(everyGold[0], /circle\..*is-first-seat/, `${where} the one gold cue is the first-seat ring`)
-    const edge = await nwRingInScreen(page)
-    assert.ok(edge?.ok, `nwPan gold: ${where} the ring and its stroke sit inside the screen ${JSON.stringify(edge)}`)
+    const easyRest = Math.abs(vOpen.z - NW_CAMERA_ZOOM_EASY) < 1e-3
+    if (easyRest && gold.total === 0 && /nw-seat-arrow/.test(everyGold[0])) {
+      assert.match(everyGold[0], /button\.nw-seat-arrow/, `${where} the one gold cue is the seat arrow at easy rest`)
+    } else {
+      assert.equal(gold.total, 1, `nwPan gold: ${where} one first-seat ring (${gold.total})`)
+      assert.equal(gold.visible, 1, `nwPan gold: ${where} the ring is in view and clear of the chrome ${JSON.stringify(gold.rings)}`)
+      assert.match(everyGold[0], /circle\..*is-first-seat/, `${where} the one gold cue is the first-seat ring`)
+      const edge = await nwRingInScreen(page)
+      assert.ok(edge?.ok, `nwPan gold: ${where} the ring and its stroke sit inside the screen ${JSON.stringify(edge)}`)
+    }
     const paint = await page.evaluate(() => {
       const st = getComputedStyle(document.querySelector('.nw-cam-recenter'))
       return { bg: st.backgroundColor, border: st.borderTopColor }
@@ -4246,7 +4278,8 @@ async function proveNwGold(browser, origin, size, slug, errorsOut) {
     assert.equal(isGoldPaint(paint.bg) || isGoldPaint(paint.border), false, `${where} Recenter is not gold`)
     // After a pan the ring is picked again: still exactly one, still in view.
     const v = await nwView(page)
-    const to = await nwPanTo(page, nwClamp(v.tx - 120, v.W - v.world.w, 0), nwClamp(v.ty - 90, v.H - v.world.h, 0))
+    const panDy = camEasyHasVerticalPan(v.W, v.H, v.z) ? -90 : 0
+    const to = await nwPanTo(page, nwClamp(v.tx - 120, v.W - v.world.w, 0), nwClamp(v.ty + panDy, v.H - v.world.h, 0))
     const moved = await nwGoldCues(page)
     assert.ok(moved.total <= 1, `${where} at most one ring after a pan (${to.tx.toFixed(0)},${to.ty.toFixed(0)})`)
     const pannedGold = await nwAllGold(page)

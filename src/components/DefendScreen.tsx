@@ -479,21 +479,22 @@ function keepHeavenClear() {
   if (!(sign instanceof SVGGElement) || !(rail instanceof HTMLElement) || !(svg instanceof SVGSVGElement)) return
   sign.style.transform = ''
   sign.removeAttribute('data-heaven-tuck')
-  if (document.querySelector('.nw-cam[data-nw-cam="on"]')) {
-    // #818: camera on. The sign pans with the world, so no slide: hide it while it touches the rail.
-    if (rectsOverlap(sign.getBoundingClientRect(), rail.getBoundingClientRect(), 6)) sign.setAttribute('data-heaven-tuck', 'hide')
-    return
-  }
   const ctm = svg.getScreenCTM()
   if (!ctm || ctm.a <= 0) return
-  const markers = () => [...document.querySelectorAll('.nw-spawn-marker')].map((el) => el.getBoundingClientRect())
   const a = sign.getBoundingClientRect()
   const b = rail.getBoundingClientRect()
   if (!rectsOverlap(a, b, 6)) return
+  const camOn = !!document.querySelector('.nw-cam[data-nw-cam="on"]')
+  const markers = () => [...document.querySelectorAll('.nw-spawn-marker')].map((el) => el.getBoundingClientRect())
   const shiftPx = a.right - b.left + 8
   const units = Math.min(160, shiftPx / ctm.a)
   sign.style.transform = `translate(${HEAVEN_POINT.x - units}px, ${HEAVEN_POINT.y}px)`
   const moved = sign.getBoundingClientRect()
+  if (camOn) {
+    // #818 / #1020: slide first at rest zoom; hide only if the rail still covers the sign.
+    if (rectsOverlap(moved, b, 6)) sign.setAttribute('data-heaven-tuck', 'hide')
+    return
+  }
   if (rectsOverlap(moved, b, 6) || markers().some((rect) => rectsOverlap(moved, rect, 0))) {
     sign.setAttribute('data-heaven-tuck', 'yes')
   }
@@ -969,6 +970,14 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
   const hadMapArrowRef = useRef(false)
   const camFirstRef = useRef<{ x: number; y: number } | null>(null)
   const camCuePlateRef = useRef<{ x: number; y: number } | null>(null)
+  const lastCuePlateRef = useRef<{ x: number; y: number } | null>(null)
+  const lastWaveCueSnapRef = useRef<{
+    x: number
+    y: number
+    gait?: Raider['gait']
+    boss?: boolean
+    turned?: string | boolean
+  } | null>(null)
   const camLastTouchAt = useRef(-Infinity)
   const camPointerDown = useRef(0)
   const [camDims, setCamDims] = useState<{ W: number; H: number; top: number } | null>(null)
@@ -4349,6 +4358,34 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
 
   // Pale Begin and the plant line follow how many lamps are standing, not ring slots.
   const jumpSearch = typeof window === 'undefined' ? '' : window.location.search
+  const nwPlaytestJump = nightWatchJumpAllowed(jumpSearch, readNightWatchDebug())
+  const nwWaveBannerCueProbe =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(jumpSearch).get('nwWaveBannerCueProbe') === '1' &&
+    nwPlaytestJump
+  const nwWaveBannerCueHoldMut =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(jumpSearch).get('nwWaveBannerCueHoldMut') === '1' &&
+    nwPlaytestJump
+  const nwWaveBannerShotHoldMut =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(jumpSearch).get('nwWaveBannerShotHoldMut') === '1' &&
+    nwPlaytestJump
+  if (midWave && easyTap && tapAt && tapTarget && !walkInHeld(tapTarget, walkNow)) {
+    const snap = {
+      x: tapAt.x,
+      y: tapAt.y,
+      gait: tapTarget.gait,
+      boss: tapTarget.boss,
+      turned: tapTarget.turned,
+    }
+    lastWaveCueSnapRef.current = snap
+    if (nwWaveBannerCueProbe) lastCuePlateRef.current = { x: tapAt.x, y: tapAt.y }
+  }
+  const bannerCueProbePlate =
+    nwWaveBannerCueProbe && phase === 'boost' && survivedRound != null ? lastCuePlateRef.current : null
+  const waveBannerCueHoldPlate =
+    nwWaveBannerCueHoldMut && phase === 'boost' && survivedRound != null ? lastWaveCueSnapRef.current : null
   const playtestBare =
     easy &&
     nightWatchLampCap(jumpSearch) === 0 &&
@@ -5024,6 +5061,11 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
                   shake={shake}
                   won={won}
                   phase={phase}
+                  waveSurvivedHold={easy && survivedRound != null}
+                  waveBannerCueHoldMut={nwWaveBannerCueHoldMut}
+                  waveBannerShotHoldMut={nwWaveBannerShotHoldMut}
+                  bannerCueProbePlate={bannerCueProbePlate}
+                  waveBannerCueHoldPlate={waveBannerCueHoldPlate}
                   fireBest={fireBest}
                   fireAtRaider={fireAtRaider}
                   easyTap={easyTap}
@@ -5159,7 +5201,14 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
               </p>
             ) : null}
             {unlockNote ? (
-              <p className="nw-skill-toast nw-map-toast" role="status">
+              <p
+                className="nw-skill-toast nw-map-toast"
+                role="status"
+                data-nw-unlock-toast={
+                  easy && survivedRound != null && unlockNote && waveIndex >= 17 ? 'yes' : undefined
+                }
+                data-nw-wave-stack={easy && survivedRound != null && unlockNote && waveIndex >= 23 ? 'yes' : undefined}
+              >
                 {unlockNote}
               </p>
             ) : null}

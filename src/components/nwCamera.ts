@@ -123,6 +123,17 @@ export function nwCamUserZoom(z: number, mapId: NightMapId): number {
   return Math.min(cap, Math.max(NW_CAMERA_ZOOM_EASY, z))
 }
 
+/** Plate radius of a seat ring (plate units). */
+const SEAT_R = 46
+
+/** Extra clear-row lift at easy rest zoom (replaces lost crop from the old table zoom). */
+export function camEasyClearBottomLift(s0: number, z: number, bottomInset = NW_CAMERA_INSETS.bottom): number {
+  if (z > NW_CAMERA_ZOOM_EASY + 1e-3) return 0
+  const maxCap = Math.max(...Object.values(NW_CAMERA_ZOOM))
+  const zoomLift = (maxCap - NW_CAMERA_ZOOM_EASY) * SEAT_R * s0 * z
+  return zoomLift + (bottomInset * (maxCap - NW_CAMERA_ZOOM_EASY)) / maxCap
+}
+
 /** Rest pan at this zoom: plate centre in the clear window (full zoom-out default). */
 export function camRestPan(
   W: number,
@@ -144,6 +155,32 @@ export function camRestPan(
   return camClamp(tx, ty, W, H, world)
 }
 
+/** Easy live-scan baseline: rest pan at {@link NW_CAMERA_ZOOM_EASY}. */
+export function camEasyRestOpen(W: number, H: number, s0: number, frameTop: number): [number, number] {
+  return camRestPan(W, H, s0, NW_CAMERA_ZOOM_EASY, camFrameInsets(frameTop))
+}
+
+/** True when easy rest zoom leaves vertical pan slack (world shorter than the frame). */
+export function camEasyHasVerticalPan(W: number, H: number, z: number): boolean {
+  if (z > NW_CAMERA_ZOOM_EASY + 1e-3) return true
+  return camWorld(W, H, z).h < H - 0.5
+}
+
+/** Clamped pan delta after a 1:1 screen drag from (tx, ty) at zoom z. */
+export function camPanDragDelta(
+  tx: number,
+  ty: number,
+  dx: number,
+  dy: number,
+  W: number,
+  H: number,
+  z: number,
+): [number, number] {
+  const world = camWorld(W, H, z)
+  const [tx1, ty1] = camClamp(tx + dx, ty + dy, W, H, world)
+  return [tx1 - tx, ty1 - ty]
+}
+
 /** Pan that puts plate point `p` in the middle of the clear window, then clamps. */
 export function focusPan(
   p: { x: number; y: number },
@@ -155,7 +192,13 @@ export function focusPan(
 ): [number, number] {
   const world = camWorld(W, H, z)
   const k = s0 * z
-  const [, ty] = camClamp(0, (insets.top + (H - insets.bottom)) / 2 - p.y * k, W, H, world)
+  const bottomLift = camEasyClearBottomLift(s0, z, insets.bottom)
+  const targetMid = (insets.top + (H - insets.bottom - bottomLift)) / 2
+  let tyGoal = targetMid - p.y * k
+  if (z <= NW_CAMERA_ZOOM_EASY + 1e-3 && p.y > PLATE_H * 0.7) {
+    tyGoal = Math.max(tyGoal, H - world.h + bottomLift)
+  }
+  const [, ty] = camClamp(0, tyGoal, W, H, world)
   const screenY = ty + p.y * k
   const inBand = screenY >= insets.rightBand[0] && screenY <= insets.rightBand[1]
   const right = W - (inBand ? insets.right : 0)
@@ -170,9 +213,6 @@ export interface CamSeatView {
   tx: number
   ty: number
 }
-
-/** Plate radius of a seat ring. */
-const SEAT_R = 46
 
 /** Plate radius of the Easy glowing-face tap disc (matches `EASY_FACE_HIT_R`). */
 export const NW_CUE_FACE_R = 80
