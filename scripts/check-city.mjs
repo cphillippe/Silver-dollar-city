@@ -24,7 +24,7 @@ import {
   SPINE_GROW,
 } from '../src/lib/city.ts'
 import { APP_VERSION } from '../src/config/app.ts'
-import { camClamp, camFirstSeat, camFrameInsets, camMarkerShare, camPointArrow, camEasyRestOpen, camPanDragDelta, camRestPan, camSeatArrow, camSeatClear, camSeatShare, camToPlate, camWorld, focusPan, nwCameraOn, nwCamUserZoom, NW_ARROW_R, NW_CAMERA_FOCUS, NW_CAMERA_INSETS, NW_CAMERA_ZOOM, NW_CAMERA_ZOOM_EASY, NW_CAM_FOLLOW_EASE, NW_CAM_FOLLOW_MAX_STEP_PX, NW_CAM_TOUCH_HOLD_MS, NW_CAM_ZOOM_RETURN_MS, NW_CUE_ARROW_HIDE_SHARE, NW_CUE_FACE_R, NW_CUE_MIN_SHARE, NW_EDGE_ARROW_PAD, NW_HUD_COLUMN_LEFT, NW_RING_MIN_SHARE, NW_TAP_SLOP } from '../src/components/nwCamera.ts'
+import { camClamp, camFirstSeat, camFrameInsets, camMarkerShare, camPointArrow, camEasyHasVerticalPan, camEasyRestOpen, camPanDragDelta, camRestPan, camSeatArrow, camSeatClear, camSeatShare, camToPlate, camWorld, focusPan, nwCameraOn, nwCamUserZoom, NW_ARROW_R, NW_CAMERA_FOCUS, NW_CAMERA_INSETS, NW_CAMERA_ZOOM, NW_CAMERA_ZOOM_EASY, NW_CAM_TOUCH_HOLD_MS, NW_CUE_ARROW_HIDE_SHARE, NW_CUE_FACE_R, NW_CUE_MIN_SHARE, NW_EDGE_ARROW_PAD, NW_HUD_COLUMN_LEFT, NW_RING_MIN_SHARE, NW_TAP_SLOP } from '../src/components/nwCamera.ts'
 import { clampPan, EASY_PAN_MAX_W, easyPanFrame, panToward } from '../src/lib/cityModel.ts'
 import { easyLoopLine as easyLoopFromLib, easyTrailView as easyTrailViewFromLib } from '../src/lib/easy.ts'
 import {
@@ -1961,39 +1961,23 @@ assert.equal(playerVisibleChangeTitle(latestChange('1.4.602').title), null, '1.4
   const phone602 = readFileSync(new URL('../scripts/check-phone-fixes.mjs', import.meta.url), 'utf8')
   const cam602 = readFileSync(new URL('../src/components/nwCamera.ts', import.meta.url), 'utf8')
   assert.equal(NW_CAMERA_ZOOM_EASY, 1, '1.4.602 easy rest zoom is 1')
-  assert.equal(NW_CAM_FOLLOW_EASE, 0.12, '1.4.602 follow ease')
-  assert.equal(NW_CAM_FOLLOW_MAX_STEP_PX, 24, '1.4.602 follow step cap for scans')
-  assert.equal(NW_CAM_ZOOM_RETURN_MS, 2200, '1.4.602 zoom return budget')
   assert.equal(nwCamUserZoom(0.5, 'a2'), 1, '1.4.602 user zoom never below rest')
   assert.equal(nwCamUserZoom(9, 'a2'), NW_CAMERA_ZOOM.a2, '1.4.602 user zoom respects map cap')
   assert.match(cam602, /export function camRestPan/, '1.4.602 camRestPan is exported')
-  assert.match(screen602, /NW_CAM_FOLLOW_EASE/, '1.4.602 follow uses the shared ease constant')
-  assert.match(screen602, /silver-city-nw-cam-user/, '1.4.602 playtest can set user zoom')
-  assert.match(screen602, /camUserZRef\.current > NW_CAMERA_ZOOM_EASY/, '1.4.602 auto-follow is off at rest zoom')
-  assert.match(screen602, /Math\.min\(NW_CAM_FOLLOW_EASE, NW_CAM_FOLLOW_MAX_STEP_PX \/ dist\)/, '1.4.602 followCue step cap')
-  assert.match(
-    screen602,
-    /camApply\(cx \+ dx \* alpha, cy \+ dy \* alpha, false\)/,
-    '1.4.602 followCue eases pan without commit snap',
-  )
-  const followSnapMut = screen602.replace(
-    'camApply(cx + dx * alpha, cy + dy * alpha, false)',
-    'camApply(tx, ty, true)',
-  )
-  assert.doesNotMatch(followSnapMut, /camApply\(cx \+ dx \* alpha, cy \+ dy \* alpha, false\)/, '1.4.602 mut followCue commit snap')
+  assert.doesNotMatch(screen602, /NW_CAM_FOLLOW_EASE/, '1.4.602 no follow ease in this drop')
+  assert.doesNotMatch(screen602, /silver-city-nw-cam-user/, '1.4.602 no playtest zoom shim in this drop')
+  assert.doesNotMatch(screen602, /camZoomReturnStart/, '1.4.602 no timed zoom return in this drop')
   assert.match(phone602, /async function checkNwEasyCamZoomOut/, '1.4.602 checkNwEasyCamZoomOut is defined')
   assert.match(phone602, /NW_EASY_CAM_SIZES/, '1.4.602 easy cam sizes are pinned')
   assert.match(
     phone602,
-    /checkNwEasyCamZoomOut ok \$\{size\} defaultCam=on restScale=\$\{NW_CAMERA_ZOOM_EASY\} totalPanPx=.*maxStepPx=.*zoomReturnMs=.*gold=1/,
-    '1.4.602 easy cam ok logs follow, return, and gold=1',
+    /checkNwEasyCamZoomOut ok \$\{size\} defaultCam=on restScale=\$\{NW_CAMERA_ZOOM_EASY\} gold=1/,
+    '1.4.602 easy cam ok logs rest zoom and gold=1',
   )
   assert.match(phone602, /phoneCamDefault: true/, '1.4.602 easy cam opens without nwCam=1')
-  assert.match(phone602, /returnGold=\$\{goldCount\}/, '1.4.602 easy cam return samples gold count')
-  assert.match(phone602, /NW_CAM_TOUCH_HOLD_MS/, '1.4.602 easy cam check uses touch hold')
-  assert.match(screen602, /camZoomReturnStart/, '1.4.602 zoom return is time-boxed')
-  assert.match(screen602, /NW_CAM_ZOOM_RETURN_MS/, '1.4.602 DefendScreen uses zoom return ms')
   assert.match(screen602, /camUserZ <= NW_CAMERA_ZOOM_EASY \+ 1e-3 \?/, '1.4.602 hides the gold arrow while zoomed')
+  assert.match(screen602, /NW_CAMERA_ZOOM\[mapId\] \* 0\.92/, '1.4.602 arrow tap nudges zoom when rest pan cannot fit the seat')
+  assert.match(screen602, /function nudgeHeavenFromRail/, '1.4.602 nudges Heaven with pan slack before hide')
   assert.match(
     readFileSync(new URL('../src/styles/defend.css', import.meta.url), 'utf8'),
     /is-easy-watch:has\(\.nw-cam\[data-nw-cam='on'\]\) \.defend-raider\.is-easy-cue \.defend-raider-hit/,
@@ -2078,8 +2062,13 @@ assert.equal(playerVisibleChangeTitle(latestChange('1.4.602').title), null, '1.4
   assert.match(cam602, /export function camPanDragDelta/, '1.4.602 camPanDragDelta is exported')
   assert.match(cam602, /export function camEasyHasVerticalPan/, '1.4.602 camEasyHasVerticalPan is exported')
   assert.match(gold602, /camEasyHasVerticalPan/, '1.4.602 golden easy vert-pan gate')
-  const dragAt1 = camPanDragDelta(-14.46, 0, -60, -80, 375, 667, 1)
-  assert.ok(Number.isFinite(dragAt1[0]) && Number.isFinite(dragAt1[1]), '1.4.602 drag delta helper is finite')
+  assert.match(gold602, /nw-easy-rest ok \$\{size\[0\]\}x\$\{size\[1\]\} panSlack=0 mapInView=1/, '1.4.602 golden easy rest slack log')
+  assert.match(gold602, /async function nwPlayerPinchIn/, '1.4.602 golden zoom helper for pan tests')
+  assert.match(gold602, /dispatchEvent\('wheel'/, '1.4.602 golden pan tests use ctrl+wheel zoom')
+  const dragAt1 = camPanDragDelta(rest375[0], rest375[1], -60, -80, 375, 667, 1)
+  assert.equal(dragAt1[1], 0, '1.4.602 rest zoom vertical pan slack')
+  assert.equal(camEasyHasVerticalPan(375, 667, NW_CAMERA_ZOOM_EASY), false, '1.4.602 no vertical pan at rest')
+  assert.equal(camEasyHasVerticalPan(375, 667, 1.4), true, '1.4.602 mut easy 1.4 vertical pan room')
 }
 
 // 1.4.601: Easy wave banner stays clear of the right ability rail (#998).
@@ -2320,8 +2309,8 @@ assert.doesNotMatch(
     nwUnlockToastTailOk(
       patchPhoneTail600((tail) =>
         tail.replace(
-          '    await checkNwUnlockToastBanner(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
-          '    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwUnlockToastBanner(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
+          '    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwWaveBannerRailClear(browser, port, errors)\n',
+          '    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwWaveBannerRailClear(browser, port, errors)\n',
         ),
       ),
     ),
@@ -2344,8 +2333,8 @@ assert.doesNotMatch(
     nwUnlockToastTailOk(
       patchPhoneTail600((tail) =>
         tail.replace(
-          '    await checkNwUnlockToastBanner(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
-          '    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {\n    await checkNwUnlockToastBanner(browser, port, errors)\n',
+          '    await checkNwLampStackClear(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
+          '    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {\n    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwLampStackClear(browser, port, errors)\n',
         ),
       ),
     ),
@@ -2357,7 +2346,7 @@ assert.doesNotMatch(
       patchPhoneTail600((tail) =>
         tail
           .replace(
-            '    await checkNwUnlockToastBanner(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
+            '    await checkNwLampStackClear(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
             '    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {\n',
           )
           .replace('  await browser.close()', '    await checkNwUnlockToastBanner(browser, port, errors)\n  await browser.close()'),

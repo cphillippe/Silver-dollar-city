@@ -2915,6 +2915,11 @@ const NW_SIZES = [
   [375, 667],
   [390, 844],
 ]
+const NW_REST_SIZES = [
+  [375, 667],
+  [390, 844],
+  [412, 915],
+]
 const NW_HEAVEN_SIZES = [
   [375, 667],
   [390, 844],
@@ -3136,6 +3141,43 @@ function nwEasyDragDelta(view, dx, dy) {
   return camPanDragDelta(view.tx, view.ty, dx, dy, view.W, view.H, view.z)
 }
 
+/** Zoom in on `.nw-cam` the way players do (ctrl+wheel on desktop, pinch on touch). */
+async function nwPlayerPinchIn(page, slug, wantZoom) {
+  const cap = NW_CAMERA_ZOOM[nwId(slug)] ?? NW_CAMERA_ZOOM.a2
+  const target = wantZoom ?? cap - 0.02
+  const cam = page.locator('.nw-cam')
+  for (let step = 0; step < 40; step += 1) {
+    const v = await nwView(page)
+    if (v.z >= target - 0.025) return v
+    await cam.dispatchEvent('wheel', { deltaY: -150, ctrlKey: true, bubbles: true })
+    await page.waitForTimeout(45)
+  }
+  const last = await nwView(page)
+  assert.ok(last.z > NW_CAMERA_ZOOM_EASY + 0.12, `nwPlayerPinchIn: ${slug} stuck at z=${last.z.toFixed(3)} want>=${target.toFixed(2)}`)
+  return last
+}
+
+async function proveNwEasyRestSlack(browser, origin, size, errorsOut) {
+  const where = `a2 ${size[0]}x${size[1]} rest`
+  const { ctx, page, errors, consoleErrors } = await nwOpen(browser, origin, size, 'a2')
+  try {
+    const v = await nwView(page)
+    nwNear(v.z, NW_CAMERA_ZOOM_EASY, 1e-6, `${where} zoom`)
+    const slack = camPanDragDelta(v.tx, v.ty, -60, -80, v.W, v.H, v.z)
+    assert.equal(slack[1], 0, `nwPan rest slack: ${where} dy`)
+    assert.equal(camEasyHasVerticalPan(v.W, v.H, v.z), false, `${where} no vertical pan room`)
+    assert.ok(v.plate.left <= v.frame.left + 0.6, `${where} map left in view`)
+    assert.ok(v.plate.right >= v.frame.right - 0.6, `${where} map right in view`)
+    assert.ok(v.plate.top <= v.frame.top + 0.6, `${where} map top in view`)
+    assert.ok(v.plate.bottom >= v.frame.bottom - 0.6, `${where} map bottom in view`)
+    console.log(`nw-easy-rest ok ${size[0]}x${size[1]} panSlack=0 mapInView=1`)
+  } finally {
+    assert.deepEqual(errors, [], `${where} page errors`)
+    errorsOut.push(...consoleErrors.filter((text) => !/Failed to load resource/.test(text)))
+    await ctx.close()
+  }
+}
+
 /** Min on-screen seat ring diameter at easy rest zoom (plate r=46). */
 function nwEasySeatMinPx(view) {
   return 92 * nwK(view).s0 * NW_CAMERA_ZOOM_EASY - 0.5
@@ -3347,6 +3389,8 @@ async function proveNwPlant(browser, origin, size, slug, errorsOut) {
       nwClears(await nwView(page), ring, boxes, `${where} seat ${seat.cx},${seat.cy}`)
     }
 
+    await nwPlayerPinchIn(page, slug)
+
     // 3. Clamp: about 2000 px of drag each way.
     const reachX = v.W - 90
     const reachY = Math.round(v.H * 0.6)
@@ -3415,6 +3459,7 @@ async function proveNwWaveReach(browser, origin, size, slug, errorsOut) {
   const { ctx, page, errors, consoleErrors } = await nwOpen(browser, origin, size, slug, { query: '&nwRound=3&nwDebug=1' })
   try {
     await nwBegin(page, where)
+    await nwPlayerPinchIn(page, slug)
     const tray = await nwRect(page, '.nw-skill-tray')
     const hud = await nwRect(page, '.nw-hud')
     const rail = await nwRect(page, '.nw-rail')
@@ -3460,6 +3505,7 @@ async function proveNwPlantGestures(browser, origin, size, slug, errorsOut) {
   const where = `${slug} ${size[0]}x${size[1]} plant`
   const { ctx, page, errors, consoleErrors } = await nwOpen(browser, origin, size, slug)
   try {
+    await nwPlayerPinchIn(page, slug)
     const lamps = () => nwCount(page, '.defend-clear-lamp')
     const ghosts = () => nwCount(page, '.defend-ghost')
     const seatSpot = async (index) => {
@@ -3531,7 +3577,10 @@ async function proveNwPlantGestures(browser, origin, size, slug, errorsOut) {
     nwNear(v.tx, open[0], 1, `${where} Recenter restores x`)
 
     // 13. Tab onto an off-screen lamp pans it into the clear window.
-    await nwPanTo(page, v.tx > (v.W - v.world.w) / 2 ? 0 : v.W - v.world.w, v.ty > (v.H - v.world.h) / 2 ? 0 : v.H - v.world.h)
+    await nwPlayerPinchIn(page, slug)
+    const cornerView = await nwView(page)
+    const [tabTx, tabTy] = nwCornerPan(cornerView, 'BR')
+    await nwPanTo(page, tabTx, tabTy)
     const far = await page.evaluate(() => {
       const r = document.querySelector('.defend-clear-lamp').getBoundingClientRect()
       const f = document.querySelector('.nw-cam').getBoundingClientRect()
@@ -3581,6 +3630,7 @@ async function proveNwWaveGestures(browser, origin, size, slug, errorsOut) {
   try {
     await nwBegin(page)
     await nwWalkers(page, 3)
+    await nwPlayerPinchIn(page, slug)
     const id = nwId(slug)
 
     // 12. The world moves with the pan. The chrome does not.
@@ -3722,6 +3772,7 @@ async function proveNwWaveGestures(browser, origin, size, slug, errorsOut) {
   try {
     await nwBegin(touch.page)
     await nwWalkers(touch.page, 3)
+    await nwPlayerPinchIn(touch.page, slug)
     let face = await nwBring(touch.page, '.defend-walker-tap')
     const before = await nwView(touch.page)
     await touchDrag(touch.page, { x: face.cx, y: face.cy }, { x: face.cx + nwDir(before) * 40, y: face.cy })
@@ -3776,6 +3827,7 @@ async function proveNwHeavenSteps(page, slug, size, errorsOut, { wave = false } 
   }
 
   await nwPanTo(page, 0, 0)
+  await nwPlayerPinchIn(page, slug)
   await nwHeavenWatch(page, false)
   const frame = (await nwView(page)).frame
   const W = size[0]
@@ -4392,6 +4444,7 @@ async function proveNwTapBands(browser, origin, size, slug, band, errorsOut, tou
     const k0 = nwK(at).s0 * at.z
     await tap(at.frame.left + at.tx + seat.cx * k0, at.frame.top + at.ty + (seat.cy + 26) * k0)
     await page.waitForFunction(() => document.querySelectorAll('.defend-clear-lamp').length === 1, null, { timeout: 3000 })
+    await nwPlayerPinchIn(page, slug)
     const insets = camFrameInsets(v0.frame.top)
     const v = await nwView(page)
     const k = nwK(v).s0 * v.z
@@ -4445,6 +4498,10 @@ async function proveNwTapBands(browser, origin, size, slug, band, errorsOut, tou
 export async function proveNwPan(browser, origin) {
   const errors = []
   const lines = []
+  for (const size of NW_REST_SIZES) {
+    await proveNwEasyRestSlack(browser, origin, size, errors)
+    lines.push(`nw-easy-rest ${size[0]}x${size[1]} ok`)
+  }
   for (const size of NW_SIZES) {
     for (const slug of NW_SLUGS) {
       await proveNwPlant(browser, origin, size, slug, errors)

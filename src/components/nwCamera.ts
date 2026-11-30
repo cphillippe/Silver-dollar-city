@@ -20,18 +20,6 @@ export const NW_CAMERA_ZOOM: Record<NightMapId, number> = {
   map06: 1.45,
 }
 
-/** Per-frame lerp for Easy auto-follow pan (not a snap). */
-export const NW_CAM_FOLLOW_EASE = 0.12
-
-/** Playwright guard: one frame of auto-follow pan above this is a snap fail. */
-export const NW_CAM_FOLLOW_MAX_STEP_PX = 24
-
-/**
- * After {@link NW_CAM_TOUCH_HOLD_MS} idle, user zoom linearly eases to rest over this duration (ms).
- * Product and scans use the same constant.
- */
-export const NW_CAM_ZOOM_RETURN_MS = 2200
-
 /** Plate point the camera opens on, by map. */
 export const NW_CAMERA_FOCUS: Record<NightMapId, { x: number; y: number }> = {
   a2: { x: 560, y: 900 },
@@ -328,9 +316,11 @@ export const NW_ARROW_R = 22
 export const NW_EDGE_ARROW_PAD = 18
 
 function camArrowWindow(view: CamSeatView, insets: CamInsets) {
-  const left = NW_EDGE_ARROW_PAD + NW_ARROW_R
+  const left = Math.max(NW_EDGE_ARROW_PAD + NW_ARROW_R, insets.hudColumnRight + NW_ARROW_R + NW_EDGE_ARROW_PAD)
   const top = insets.top + NW_ARROW_R + NW_EDGE_ARROW_PAD
-  const bottom = view.H - insets.bottom - NW_ARROW_R - NW_EDGE_ARROW_PAD
+  /** Easy rest: keep the arrow above the dock column (Recenter + pace). */
+  const dockLift = view.z <= NW_CAMERA_ZOOM_EASY + 1e-3 ? NW_ARROW_R + 52 : 0
+  const bottom = view.H - insets.bottom - NW_ARROW_R - NW_EDGE_ARROW_PAD - dockLift
   const rightBelowRail = view.W - NW_ARROW_R - NW_EDGE_ARROW_PAD
   const rightInBand = view.W - insets.right - NW_ARROW_R - NW_EDGE_ARROW_PAD
   return { left, top, bottom, rightBelowRail, rightInBand, rightBand: insets.rightBand }

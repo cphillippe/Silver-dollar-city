@@ -292,7 +292,6 @@ import {
   NW_ARROW_R,
   NW_CUE_ARROW_HIDE_SHARE,
   NW_CUE_FACE_R,
-  NW_CUE_MIN_SHARE,
   camFrameInsets,
   camPoint,
   camToPlate,
@@ -300,11 +299,9 @@ import {
   camTransform,
   camWorld,
   focusPan,
+  NW_CAMERA_ZOOM,
   NW_CAMERA_ZOOM_EASY,
-  NW_CAM_FOLLOW_EASE,
-  NW_CAM_FOLLOW_MAX_STEP_PX,
   NW_CAM_TOUCH_HOLD_MS,
-  NW_CAM_ZOOM_RETURN_MS,
   NW_TAP_SLOP,
   nwCamUserZoom,
   nwCameraOn,
@@ -479,22 +476,21 @@ function keepHeavenClear() {
   if (!(sign instanceof SVGGElement) || !(rail instanceof HTMLElement) || !(svg instanceof SVGSVGElement)) return
   sign.style.transform = ''
   sign.removeAttribute('data-heaven-tuck')
+  if (document.querySelector('.nw-cam[data-nw-cam="on"]')) {
+    // #818: camera on. The sign pans with the world, so no slide: hide it while it touches the rail.
+    if (rectsOverlap(sign.getBoundingClientRect(), rail.getBoundingClientRect(), 6)) sign.setAttribute('data-heaven-tuck', 'hide')
+    return
+  }
   const ctm = svg.getScreenCTM()
   if (!ctm || ctm.a <= 0) return
+  const markers = () => [...document.querySelectorAll('.nw-spawn-marker')].map((el) => el.getBoundingClientRect())
   const a = sign.getBoundingClientRect()
   const b = rail.getBoundingClientRect()
   if (!rectsOverlap(a, b, 6)) return
-  const camOn = !!document.querySelector('.nw-cam[data-nw-cam="on"]')
-  const markers = () => [...document.querySelectorAll('.nw-spawn-marker')].map((el) => el.getBoundingClientRect())
   const shiftPx = a.right - b.left + 8
   const units = Math.min(160, shiftPx / ctm.a)
   sign.style.transform = `translate(${HEAVEN_POINT.x - units}px, ${HEAVEN_POINT.y}px)`
   const moved = sign.getBoundingClientRect()
-  if (camOn) {
-    // #818 / #1020: slide first at rest zoom; hide only if the rail still covers the sign.
-    if (rectsOverlap(moved, b, 6)) sign.setAttribute('data-heaven-tuck', 'hide')
-    return
-  }
   if (rectsOverlap(moved, b, 6) || markers().some((rect) => rectsOverlap(moved, rect, 0))) {
     sign.setAttribute('data-heaven-tuck', 'yes')
   }
@@ -945,8 +941,6 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
   const camS0 = camWorld(boardBox.w, boardBox.h, 1).s0
   const camPinchRef = useRef<{ dist: number; z: number } | null>(null)
   const camPointersRef = useRef(new Map<number, { x: number; y: number }>())
-  const camZoomReturnStart = useRef<{ from: number; at: number } | null>(null)
-  const camZoomHoldRef = useRef(false)
   const camPlaytestCueRef = useRef<{ x: number; y: number } | null>(null)
   const camPanRef = useRef<[number, number]>([0, 0])
   const [camPan, setCamPan] = useState<[number, number]>([0, 0])
@@ -1007,6 +1001,7 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
   function resetCamTouchFollowGate() {
     camPointerDown.current = 0
     camLastTouchAt.current = -Infinity
+    camFollowPaused()
   }
 
   /** Cancel, lost capture, window pointer-up, or the arrow hiding mid-press. */
@@ -1050,6 +1045,31 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
     }
   }
 
+  /** Before #818 hide, try horizontal pan slack so Heaven stays visible at easy rest. */
+  function nudgeHeavenFromRail() {
+    if (!easy || !camOn) return
+    const sign = document.querySelector('.defend-board g.defend-heaven')
+    const rail = document.querySelector('.nw-rail .defend-abilities')
+    if (!(sign instanceof SVGGElement) || !(rail instanceof HTMLElement)) return
+    if (!rectsOverlap(sign.getBoundingClientRect(), rail.getBoundingClientRect(), 6)) return
+    const f = camFrame()
+    if (!f) return
+    const lo = f.W - f.world.w
+    let tx = camPanRef.current[0]
+    const ty = camPanRef.current[1]
+    const dirs = tx > lo / 2 ? [-12, 12] : [12, -12]
+    for (const delta of dirs) {
+      for (let step = 0; step < 32; step += 1) {
+        if (!rectsOverlap(sign.getBoundingClientRect(), rail.getBoundingClientRect(), 6)) return
+        const nextTx = Math.max(lo, Math.min(0, tx + delta))
+        if (Math.abs(nextTx - tx) < 0.5) break
+        tx = nextTx
+        camApply(tx, ty, true)
+      }
+      if (!rectsOverlap(sign.getBoundingClientRect(), rail.getBoundingClientRect(), 6)) return
+    }
+  }
+
   /** Drags write in rAF. Keys, Recenter and focus commit at once so the card follows. */
   function camApply(tx: number, ty: number, commit: boolean) {
     const f = camFrame()
@@ -1077,6 +1097,7 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
     setCamUserZ(NW_CAMERA_ZOOM_EASY)
     const [tx, ty] = camRestPan(f.W, f.H, f.world.s0, NW_CAMERA_ZOOM_EASY, f.insets)
     camApply(tx, ty, true)
+    nudgeHeavenFromRail()
   }
 
   /** One Recenter per tap: the click and the pointer-up fallback never both fire. */
@@ -1161,102 +1182,6 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
   }, [camOn])
 
   useEffect(() => {
-    if (!camOn || phase !== 'wave' || won) return
-    let frame = 0
-    const followCue = () => {
-      const point = camCuePlateRef.current
-      if (
-        point &&
-        !camPanning.current &&
-        !camFollowPaused() &&
-        camUserZRef.current > NW_CAMERA_ZOOM_EASY + 1e-3
-      ) {
-        const f = camFrame()
-        if (f) {
-          const view = {
-            W: f.W,
-            H: f.H,
-            s0: f.world.s0,
-            z: camUserZRef.current,
-            tx: camPanRef.current[0],
-            ty: camPanRef.current[1],
-          }
-          if (camMarkerShare(point, NW_CUE_FACE_R, view, f.insets) + 1e-6 < NW_CUE_MIN_SHARE) {
-            const [tx, ty] = focusPan(point, f.W, f.H, f.world.s0, camUserZRef.current, f.insets)
-            const [cx, cy] = camPanRef.current
-            const dx = tx - cx
-            const dy = ty - cy
-            const dist = Math.hypot(dx, dy)
-            const alpha =
-              dist > 1e-3 ? Math.min(NW_CAM_FOLLOW_EASE, NW_CAM_FOLLOW_MAX_STEP_PX / dist) : 0
-            camApply(cx + dx * alpha, cy + dy * alpha, false)
-          }
-        }
-      }
-      frame = window.requestAnimationFrame(followCue)
-    }
-    frame = window.requestAnimationFrame(followCue)
-    return () => window.cancelAnimationFrame(frame)
-  }, [camOn, phase, won, mapId, boardBox.w, boardBox.h, camUserZ])
-
-  useEffect(() => {
-    if (!camOn) return
-    let frame = 0
-    const easeZoomHome = () => {
-      const now = performance.now()
-      const idle = now - camLastTouchAt.current >= NW_CAM_TOUCH_HOLD_MS
-      if (!idle || camPointerDown.current > 0 || camZoomHoldRef.current) {
-        camZoomReturnStart.current = null
-      } else if (camUserZRef.current > NW_CAMERA_ZOOM_EASY + 1e-4) {
-        if (!camZoomReturnStart.current) {
-          camZoomReturnStart.current = { from: camUserZRef.current, at: now }
-        }
-        const elapsed = now - camZoomReturnStart.current.at
-        const t = Math.min(1, elapsed / NW_CAM_ZOOM_RETURN_MS)
-        const eased =
-          camZoomReturnStart.current.from + (NW_CAMERA_ZOOM_EASY - camZoomReturnStart.current.from) * t
-        const next = nwCamUserZoom(eased, mapId)
-        if (Math.abs(next - camUserZRef.current) > 1e-5) {
-          camUserZRef.current = next
-          setCamUserZ(next)
-        }
-        if (t >= 1) camZoomReturnStart.current = null
-      } else {
-        camZoomReturnStart.current = null
-      }
-      if (idle && camPointerDown.current < 1 && camUserZRef.current <= NW_CAMERA_ZOOM_EASY + 1e-3) {
-        const f = camFrame()
-        if (f) {
-          const [rx, ry] = camRestPan(f.W, f.H, f.world.s0, NW_CAMERA_ZOOM_EASY, f.insets)
-          const [cx, cy] = camPanRef.current
-          const rdx = rx - cx
-          const rdy = ry - cy
-          const rdist = Math.hypot(rdx, rdy)
-          if (rdist > 0.6) {
-            const alpha = Math.min(0.12, NW_CAM_FOLLOW_MAX_STEP_PX / rdist)
-            camApply(cx + rdx * alpha, cy + rdy * alpha, false)
-          }
-        }
-      }
-      frame = window.requestAnimationFrame(easeZoomHome)
-    }
-    frame = window.requestAnimationFrame(easeZoomHome)
-    return () => window.cancelAnimationFrame(frame)
-  }, [camOn, mapId, boardBox.w, boardBox.h])
-
-  useEffect(() => {
-    if (!camOn || phase !== 'plant') return
-    if (camUserZRef.current <= NW_CAMERA_ZOOM_EASY + 1e-3) return
-    camUserZRef.current = NW_CAMERA_ZOOM_EASY
-    setCamUserZ(NW_CAMERA_ZOOM_EASY)
-    const f = camFrame()
-    if (f) {
-      const [tx, ty] = camRestPan(f.W, f.H, f.world.s0, NW_CAMERA_ZOOM_EASY, f.insets)
-      camApply(tx, ty, true)
-    }
-  }, [camOn, phase, mapId, boardBox.w, boardBox.h, waveIndex])
-
-  useEffect(() => {
     const node = camRef.current
     if (!camOn || !node) return
     const pinchDist = () => {
@@ -1311,41 +1236,6 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
       node.removeEventListener('wheel', onWheel)
     }
   }, [camOn, mapId])
-
-  useEffect(() => {
-    if (!nightPlaytest || !camOn) return
-    const onPlaytestZoom = (event: Event) => {
-      const detail = (event as CustomEvent<{
-        z?: number
-        touchAgo?: number
-        tx?: number
-        ty?: number
-        holdZoom?: boolean
-        cue?: { x: number; y: number }
-      }>).detail
-      if (!detail) return
-      if (typeof detail.holdZoom === 'boolean') camZoomHoldRef.current = detail.holdZoom
-      if (detail.cue && typeof detail.cue.x === 'number' && typeof detail.cue.y === 'number') {
-        camPlaytestCueRef.current = { x: detail.cue.x, y: detail.cue.y }
-        camCuePlateRef.current = camPlaytestCueRef.current
-      }
-      if (typeof detail.touchAgo === 'number') {
-        camLastTouchAt.current = performance.now() - detail.touchAgo
-        camZoomReturnStart.current = null
-      }
-      if (typeof detail.z === 'number') {
-        const next = nwCamUserZoom(detail.z, mapId)
-        camUserZRef.current = next
-        setCamUserZ(next)
-        if (typeof detail.touchAgo !== 'number') stampCamTouch()
-      }
-      if (typeof detail.tx === 'number' && typeof detail.ty === 'number') {
-        camApply(detail.tx, detail.ty, true)
-      }
-    }
-    window.addEventListener('silver-city-nw-cam-user', onPlaytestZoom)
-    return () => window.removeEventListener('silver-city-nw-cam-user', onPlaytestZoom)
-  }, [nightPlaytest, camOn, mapId])
 
   const CAM_CHROME = '.nw-hud,.nw-rail,.nw-docks,.nw-balloon-slot,.nw-map-overlay,.defend-tower-card,.nw-cam-recenter,.nw-seat-arrow,.nw-pace'
 
@@ -1458,10 +1348,10 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
   }
 
   /** One Begin press. The click and the pointerup fallback both come here, and one press starts the night once. */
-  function focusPlatePoint(point: { x: number; y: number }) {
+  function focusPlatePoint(point: { x: number; y: number }, z = camUserZRef.current) {
     const f = camFrame()
     if (!f) return
-    const [tx, ty] = focusPan(point, f.W, f.H, f.world.s0, camZ, f.insets)
+    const [tx, ty] = focusPan(point, f.W, f.H, f.world.s0, z, f.insets)
     camApply(tx, ty, true)
   }
 
@@ -1471,7 +1361,16 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
     const target = arrowTargetRef.current
     if (!target) return
     arrowFiredAt.current = stamp
-    focusPlatePoint(target)
+    let z = camUserZRef.current
+    if (camOn && z <= NW_CAMERA_ZOOM_EASY + 1e-3) {
+      const bumped = nwCamUserZoom(NW_CAMERA_ZOOM[mapId] * 0.92, mapId)
+      if (bumped > z + 0.05) {
+        z = bumped
+        camUserZRef.current = z
+        setCamUserZ(z)
+      }
+    }
+    focusPlatePoint(target, z)
   }
 
   function arrowDown(event: ReactPointerEvent<HTMLButtonElement>) {
@@ -2302,7 +2201,10 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
 
   useLayoutEffect(() => {
     if (!easy) return
-    const sync = () => keepHeavenClear()
+    const sync = () => {
+      nudgeHeavenFromRail()
+      keepHeavenClear()
+    }
     sync()
     const settle = window.requestAnimationFrame(() => window.requestAnimationFrame(sync))
     const frame = document.querySelector('.defend-frame')

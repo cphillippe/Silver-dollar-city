@@ -24,9 +24,6 @@ import { buildGemPuzzle } from '../src/lib/gemSearch.ts'
 import {
   NW_CAMERA_ZOOM,
   NW_CAMERA_ZOOM_EASY,
-  NW_CAM_FOLLOW_MAX_STEP_PX,
-  NW_CAM_TOUCH_HOLD_MS,
-  NW_CAM_ZOOM_RETURN_MS,
 } from '../src/components/nwCamera.ts'
 
 const SAVE = {
@@ -10598,7 +10595,7 @@ async function nwWaveGoldCount(page) {
   })
 }
 
-/** 1.4.602 (#1020): Easy phone camera rests zoomed out, follow eases, pinch returns home. */
+/** 1.4.602 (#1020): Easy phone camera rests zoomed out at plant open. */
 async function checkNwEasyCamZoomOut(browser, port, errors) {
   const seen = new Set()
   const fail = (line) => {
@@ -10659,100 +10656,10 @@ async function checkNwEasyCamZoomOut(browser, port, errors) {
         fail(`checkNwEasyCamZoomOut fail ${size} restScale=${plantRest.z.toFixed(4)} want=${NW_CAMERA_ZOOM_EASY}`)
         localFail = true
       }
-      await page.locator('.defend-go').click()
-      await page.locator('.defend-page.is-easy-tap').waitFor()
-      await page.getByRole('button', { name: 'Resume walkers' }).click()
-      await page.waitForFunction(() => document.querySelectorAll('.defend-walker-tap').length >= 1, null, {
-        timeout: 35_000,
-      })
-      await page.locator('.defend-raider.is-easy-cue').first().waitFor({ timeout: 20_000 })
-      await page.evaluate((hold) => {
-        window.dispatchEvent(
-          new CustomEvent('silver-city-nw-cam-user', {
-            detail: { z: 1.35, touchAgo: hold + 250, holdZoom: true, cue: { x: 710, y: 180 } },
-          }),
-        )
-      }, NW_CAM_TOUCH_HOLD_MS)
-      const follow0 = await nwCamTransform(page)
-      if (!follow0 || follow0.z < 1.28) {
-        fail(`checkNwEasyCamZoomOut fail ${size} followZoom=${follow0?.z ?? 'null'}`)
-        localFail = true
-      }
-      await page.waitForTimeout(120)
-      let maxStepPx = 0
-      let totalPanPx = 0
-      let prev = await nwCamTransform(page)
-      const followStart = prev
-      for (let frame = 0; frame < 90; frame += 1) {
-        const snap = await nwCamTransform(page)
-        if (!snap) {
-          fail(`checkNwEasyCamZoomOut fail ${size} follow frame=${frame} cam=missing`)
-          localFail = true
-          break
-        }
-        if (snap.z < 1.28) {
-          fail(`checkNwEasyCamZoomOut fail ${size} followScale=${snap.z.toFixed(4)} frame=${frame}`)
-          localFail = true
-          break
-        }
-        if (prev && frame >= 4) {
-          const step = Math.hypot(snap.tx - prev.tx, snap.ty - prev.ty)
-          maxStepPx = Math.max(maxStepPx, step)
-        }
-        prev = snap
-        await page.waitForTimeout(40)
-      }
-      const followEnd = prev
-      if (followStart && followEnd) {
-        totalPanPx = Math.hypot(followEnd.tx - followStart.tx, followEnd.ty - followStart.ty)
-      }
-      if (totalPanPx <= 40) fail(`checkNwEasyCamZoomOut fail ${size} totalPanPx=${totalPanPx.toFixed(2)} want>40`)
-      if (maxStepPx <= 0) fail(`checkNwEasyCamZoomOut fail ${size} maxStepPx=0 follow never moved`)
-      if (maxStepPx > NW_CAM_FOLLOW_MAX_STEP_PX) {
-        fail(`checkNwEasyCamZoomOut fail ${size} maxStepPx=${maxStepPx.toFixed(2)} cap=${NW_CAM_FOLLOW_MAX_STEP_PX}`)
-        localFail = true
-      }
-      await page.getByRole('button', { name: 'Pause walkers' }).click()
-      await page.locator('.defend-raider.is-easy-cue').first().waitFor({ timeout: 8_000 })
-      const goldAtReturn = await nwWaveGoldCount(page)
-      if (goldAtReturn !== 1) fail(`checkNwEasyCamZoomOut fail ${size} returnSetupGold=${goldAtReturn} want=1`)
-      const returnT0 = Date.now()
-      await page.evaluate((hold) => {
-        window.dispatchEvent(
-          new CustomEvent('silver-city-nw-cam-user', {
-            detail: { z: 1.35, touchAgo: hold + 5, holdZoom: false },
-          }),
-        )
-      }, NW_CAM_TOUCH_HOLD_MS)
-      let zoomReturnMs = -1
-      let returnFrames = 0
-      let returned = false
-      while (Date.now() - returnT0 < NW_CAM_ZOOM_RETURN_MS + 400) {
-        const snap = await nwCamTransform(page)
-        const goldCount = await nwWaveGoldCount(page)
-        returnFrames += 1
-        if (goldCount !== 1) fail(`checkNwEasyCamZoomOut fail ${size} returnGold=${goldCount} frame=${returnFrames}`)
-        if (snap && Math.abs(snap.z - NW_CAMERA_ZOOM_EASY) < 1e-2) {
-          zoomReturnMs = Date.now() - returnT0
-          returned = true
-          break
-        }
-        await page.waitForTimeout(45)
-      }
-      if (!returned) {
-        fail(`checkNwEasyCamZoomOut fail ${size} zoomReturnMs=timeout cap=${NW_CAM_ZOOM_RETURN_MS + 400}`)
-        localFail = true
-      } else if (zoomReturnMs < NW_CAM_ZOOM_RETURN_MS * 0.85) {
-        fail(`checkNwEasyCamZoomOut fail ${size} zoomReturnMs=${zoomReturnMs} fast cap=${NW_CAM_ZOOM_RETURN_MS}`)
-        localFail = true
-      } else if (zoomReturnMs > NW_CAM_ZOOM_RETURN_MS + 350) {
-        fail(`checkNwEasyCamZoomOut fail ${size} zoomReturnMs=${zoomReturnMs} slow cap=${NW_CAM_ZOOM_RETURN_MS + 350}`)
-        localFail = true
-      }
+      const goldPlant = await nwWaveGoldCount(page)
+      if (goldPlant !== 1) fail(`checkNwEasyCamZoomOut fail ${size} plantGold=${goldPlant} want=1`)
       if (!localFail && !seen.size) {
-        console.log(
-          `checkNwEasyCamZoomOut ok ${size} defaultCam=on restScale=${NW_CAMERA_ZOOM_EASY} totalPanPx=${totalPanPx.toFixed(2)} maxStepPx=${maxStepPx.toFixed(2)} zoomReturnMs=${zoomReturnMs} returnFrames=${returnFrames} gold=1`,
-        )
+        console.log(`checkNwEasyCamZoomOut ok ${size} defaultCam=on restScale=${NW_CAMERA_ZOOM_EASY} gold=1`)
       }
     } finally {
       await context.close()
