@@ -295,11 +295,12 @@ import {
   camFrameInsets,
   camPoint,
   camToPlate,
+  camFocusPanWorld,
   camRestPan,
   camTransform,
   camWorld,
   focusPan,
-  NW_CAMERA_ZOOM,
+  focusPlatePan,
   NW_CAMERA_ZOOM_EASY,
   NW_CAM_TOUCH_HOLD_MS,
   NW_TAP_SLOP,
@@ -1351,8 +1352,14 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
   function focusPlatePoint(point: { x: number; y: number }, z = camUserZRef.current) {
     const f = camFrame()
     if (!f) return
-    const [tx, ty] = focusPan(point, f.W, f.H, f.world.s0, z, f.insets)
-    camApply(tx, ty, true)
+    const panWorld = camFocusPanWorld(f.W, f.H, f.world, f.insets, z)
+    const [tx, ty] = focusPlatePan(point, f.W, f.H, f.world.s0, z, f.insets, f.world)
+    const [cx, cy] = camClamp(tx, ty, f.W, f.H, panWorld)
+    camPanRef.current = [cx, cy]
+    window.cancelAnimationFrame(camRaf.current)
+    camRaf.current = 0
+    camWrite()
+    setCamPan((prev) => (prev[0] === cx && prev[1] === cy ? prev : [cx, cy]))
   }
 
   function pressSeatArrow() {
@@ -1361,16 +1368,8 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
     const target = arrowTargetRef.current
     if (!target) return
     arrowFiredAt.current = stamp
-    let z = camUserZRef.current
-    if (camOn && z <= NW_CAMERA_ZOOM_EASY + 1e-3) {
-      const bumped = nwCamUserZoom(NW_CAMERA_ZOOM[mapId] * 0.92, mapId)
-      if (bumped > z + 0.05) {
-        z = bumped
-        camUserZRef.current = z
-        setCamUserZ(z)
-      }
-    }
-    focusPlatePoint(target, z)
+    camFirstRef.current = null
+    focusPlatePoint(target, camUserZRef.current)
   }
 
   function arrowDown(event: ReactPointerEvent<HTMLButtonElement>) {

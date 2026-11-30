@@ -3796,9 +3796,31 @@ async function proveNwWaveGestures(browser, origin, size, slug, errorsOut) {
 
 // -- 4b. Heaven sign vs rail and Recenter after edge drags (#818) --------------------------------
 
+async function nwHeavenOpenDiag(page) {
+  return page.evaluate(() => {
+    const sign = document.querySelector('.defend-board g.defend-heaven')
+    const rail = document.querySelector('.nw-rail .defend-abilities')
+    const chip = document.querySelector('.nw-rail')
+    const rect = (node) => {
+      if (!node) return null
+      const r = node.getBoundingClientRect()
+      return { l: +r.left.toFixed(1), t: +r.top.toFixed(1), r: +r.right.toFixed(1), b: +r.bottom.toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1) }
+    }
+    return {
+      tuck: sign?.getAttribute('data-heaven-tuck') ?? null,
+      viewport: { w: window.innerWidth, h: window.innerHeight },
+      sign: rect(sign),
+      rail: rect(rail),
+      chip: rect(chip),
+    }
+  })
+}
+
 async function proveNwHeavenSteps(page, slug, size, errorsOut, { wave = false } = {}) {
   const where = `${slug} ${size[0]}x${size[1]}`
   const v0 = await nwView(page)
+  const heavenDiag = await nwHeavenOpenDiag(page)
+  console.log(`nw-heaven-open ${where} ${JSON.stringify(heavenDiag)}`)
   let open = await nwHeavenRail(page)
   assert.equal(open.area, 0, `nwPan heaven: ${where} at open the sign is clear of the rail ${JSON.stringify(open)}`)
   assert.equal(open.shown, true, `nwPan heaven: ${where} at open the sign is visible`)
@@ -4289,7 +4311,20 @@ async function proveNwCorners(page, where) {
     const box = await nwRect(page, '.nw-seat-arrow')
     assert.ok(box, `${where} the arrow is up for its recenter tap`)
     await page.mouse.click(box.cx, box.cy)
-    await page.waitForTimeout(200)
+    await page.waitForTimeout(120)
+    await page
+      .waitForFunction(
+        () => !document.querySelector('.nw-seat-arrow') || document.querySelector('circle.is-first-seat'),
+        undefined,
+        { timeout: 2500 },
+      )
+      .catch(() => {})
+    const vAfterArrow = await nwView(page)
+    assert.ok(
+      Math.abs(vAfterArrow.z - NW_CAMERA_ZOOM_EASY) < 1e-3,
+      `arrow-scale: ${where} arrow tap keeps easy rest zoom (scale=${vAfterArrow.z})`,
+    )
+    console.log(`arrow-scale ok ${where} scale=${vAfterArrow.z.toFixed(4)}`)
     assert.equal(await nwCount(page, '.nw-seat-arrow'), 0, `${where} tapping the arrow brings a seat into view`)
     const back = await nwAllGold(page)
     assert.equal(back.length, 1, `${where} one gold cue after the arrow tap, saw ${back.join(' | ')}`)

@@ -122,6 +122,46 @@ export function camEasyClearBottomLift(s0: number, z: number, bottomInset = NW_C
   return zoomLift + (bottomInset * (maxCap - NW_CAMERA_ZOOM_EASY)) / maxCap
 }
 
+/** Extra pan range at easy rest so bottom-row seats can scroll into the clear window without zoom. */
+export function camFocusPanWorld(_W: number, H: number, world: CamWorld, insets: CamInsets, z: number): CamWorld {
+  if (z > NW_CAMERA_ZOOM_EASY + 1e-3) return world
+  const clearH = H - insets.top - insets.bottom
+  const gap = Math.max(0, world.h - clearH)
+  const extra = gap + gap
+  return { ...world, h: world.h + extra }
+}
+
+/** Focus pan for a plate point, using bottom pan slack at easy rest when the seat needs it. */
+export function focusPlatePan(
+  point: { x: number; y: number },
+  W: number,
+  H: number,
+  s0: number,
+  z: number,
+  insets: CamInsets,
+  world: CamWorld,
+): [number, number] {
+  const panWorld = camFocusPanWorld(W, H, world, insets, z)
+  let [tx, ty] = focusPan(point, W, H, s0, z, insets)
+  ;[tx, ty] = camClamp(tx, ty, W, H, panWorld)
+  if (panWorld.h > world.h + 0.5) {
+    const view: CamSeatView = { W, H, s0, z, tx, ty }
+    let best = camSeatShare(point, view, insets)
+    for (let tryTy = ty; tryTy >= H - panWorld.h; tryTy -= 8) {
+      for (let tryTx = tx; tryTx >= W - panWorld.w; tryTx -= 8) {
+        const [cx, cy] = camClamp(tryTx, tryTy, W, H, panWorld)
+        const share = camSeatShare(point, { ...view, tx: cx, ty: cy }, insets)
+        if (share > best + 1e-6) {
+          best = share
+          tx = cx
+          ty = cy
+        }
+      }
+    }
+  }
+  return [tx, ty]
+}
+
 /** Rest pan at this zoom: plate centre in the clear window (full zoom-out default). */
 export function camRestPan(
   W: number,
@@ -363,10 +403,18 @@ export function camSeatArrow<T extends { x: number; y: number; live?: boolean }>
   if (win.rightBelowRail <= win.left || win.bottom <= win.top) return null
   const cx = (win.left + win.rightBelowRail) / 2
   const cy = (win.top + win.bottom) / 2
+  const world: CamWorld = { s0: view.s0, w: PLATE_W * view.s0 * view.z, h: PLATE_H * view.s0 * view.z }
   let near: T | null = null
   let nearDist = Infinity
   for (const seat of seats) {
     if (!seat.live) continue
+    const [focusTx, focusTy] = focusPlatePan(seat, view.W, view.H, view.s0, view.z, insets, world)
+    const focusShare = camSeatShare(
+      seat,
+      { ...view, tx: focusTx, ty: focusTy },
+      insets,
+    )
+    if (focusShare + 1e-6 < NW_RING_MIN_SHARE) continue
     const sx = view.tx + seat.x * k
     const sy = view.ty + seat.y * k
     const dist = Math.hypot(sx - cx, sy - cy)

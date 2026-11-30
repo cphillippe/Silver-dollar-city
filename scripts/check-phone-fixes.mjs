@@ -3067,6 +3067,16 @@ async function checkOffTopGlyph(browser, port, errors) {
       if (msg.type() === 'error') errors.push(`off top ${label} ${msg.text()}`)
     })
     await assertGlyphCamera(page, `${label} off top`)
+    for (let step = 0; step < 12; step += 1) {
+      const z = await page.evaluate(() => {
+        const zoom = document.querySelector('.nw-zoom')
+        const m = zoom ? getComputedStyle(zoom).transform : 'none'
+        return m === 'none' ? 1 : new DOMMatrix(m).a
+      })
+      if (z >= 1.12) break
+      await page.locator('.nw-cam').dispatchEvent('wheel', { deltaY: -140, ctrlKey: true, bubbles: true })
+      await page.waitForTimeout(45)
+    }
     const plan = await page.evaluate(() => {
       const cam = document.querySelector('.nw-cam')
       const zoom = document.querySelector('.nw-zoom')

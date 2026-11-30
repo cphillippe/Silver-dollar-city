@@ -1815,7 +1815,7 @@ assert.match(
   assert.match(screenSrc, /HEAVEN_POINT\.x - units/, '#792 the slide is drawn from HEAVEN_POINT')
   assert.match(
     screenSrc,
-    /useLayoutEffect\(\(\) => \{\s*if \(!easy\) return\s*const sync = \(\) => keepHeavenClear\(\)[\s\S]*?\}, \[easy, phase, mapId, camOn\]\)/,
+    /useLayoutEffect\(\(\) => \{\s*if \(!easy\) return\s*const sync = \(\) => \{[\s\S]*nudgeHeavenFromRail\(\)[\s\S]*keepHeavenClear\(\)[\s\S]*\}[\s\S]*?\}, \[easy, phase, mapId, camOn\]\)/,
     '#792 Heaven slide runs on Easy layout changes only',
   )
   assert.match(
@@ -1976,8 +1976,14 @@ assert.equal(playerVisibleChangeTitle(latestChange('1.4.602').title), null, '1.4
   )
   assert.match(phone602, /phoneCamDefault: true/, '1.4.602 easy cam opens without nwCam=1')
   assert.match(screen602, /camUserZ <= NW_CAMERA_ZOOM_EASY \+ 1e-3 \?/, '1.4.602 hides the gold arrow while zoomed')
-  assert.match(screen602, /NW_CAMERA_ZOOM\[mapId\] \* 0\.92/, '1.4.602 arrow tap nudges zoom when rest pan cannot fit the seat')
+  assert.doesNotMatch(screen602, /NW_CAMERA_ZOOM\[mapId\] \* 0\.92/, '1.4.602 arrow tap never nudges zoom (player pinch/wheel only)')
   assert.match(screen602, /function nudgeHeavenFromRail/, '1.4.602 nudges Heaven with pan slack before hide')
+  assert.match(
+    readFileSync(new URL('../src/styles/defend.css', import.meta.url), 'utf8'),
+    /\.defend-page\.is-easy-watch:has\(\.nw-cam\[data-nw-cam='on'\]\) g\.defend-heaven \.defend-heaven-body \{\s*transform: translate\(-28px, 0\);/,
+    '1.4.602 Easy rest Heaven seat clears the rail at cam-on',
+  )
+  assert.match(defendSkySrc, /className="defend-heaven-body"/, '1.4.602 Heaven body wrapper for easy-rest seat shift')
   assert.match(
     readFileSync(new URL('../src/styles/defend.css', import.meta.url), 'utf8'),
     /is-easy-watch:has\(\.nw-cam\[data-nw-cam='on'\]\) \.defend-raider\.is-easy-cue \.defend-raider-hit/,
@@ -2065,6 +2071,26 @@ assert.equal(playerVisibleChangeTitle(latestChange('1.4.602').title), null, '1.4
   assert.match(gold602, /nw-easy-rest ok \$\{size\[0\]\}x\$\{size\[1\]\} panSlack=0 mapInView=1/, '1.4.602 golden easy rest slack log')
   assert.match(gold602, /async function nwPlayerPinchIn/, '1.4.602 golden zoom helper for pan tests')
   assert.match(gold602, /dispatchEvent\('wheel'/, '1.4.602 golden pan tests use ctrl+wheel zoom')
+  assert.match(gold602, /async function nwHeavenOpenDiag/, '1.4.602 heaven open diagnosis helper')
+  assert.match(gold602, /nw-heaven-open \$\{where\}/, '1.4.602 heaven open diagnosis log')
+  assert.match(gold602, /arrow-scale ok \$\{where\}/, '1.4.602 arrow tap scale log')
+  assert.match(gold602, /arrow-scale:.*arrow tap keeps easy rest zoom/, '1.4.602 arrow tap scale assert')
+  const arrowScaleAssertOk = (src) =>
+    /assert\.ok\(\s*Math\.abs\(vAfterArrow\.z - NW_CAMERA_ZOOM_EASY\) < 1e-3/.test(src)
+  assert.equal(arrowScaleAssertOk(gold602), true, '1.4.602 arrow-scale assert present')
+  assert.equal(
+    arrowScaleAssertOk(gold602.replace(/assert\.ok\(\s*Math\.abs\(vAfterArrow\.z - NW_CAMERA_ZOOM_EASY\) < 1e-3[^)]*\)/, '')),
+    false,
+    '1.4.602 mut drop arrow-scale assert',
+  )
+  assert.match(cam602, /export function camFocusPanWorld/, '1.4.602 camFocusPanWorld for arrow pan without zoom')
+  assert.match(cam602, /export function focusPlatePan/, '1.4.602 focusPlatePan for bottom seats at easy rest')
+  const screenArrowNudgeMut = screen602.replace(
+    'focusPlatePoint(target, camUserZRef.current)',
+    'const bumped = nwCamUserZoom(NW_CAMERA_ZOOM[mapId] * 0.92, mapId); focusPlatePoint(target, bumped)',
+  )
+  assert.match(screenArrowNudgeMut, /NW_CAMERA_ZOOM\[mapId\] \* 0\.92/, '1.4.602 mut arrow nudge patch')
+  assert.doesNotMatch(screen602, /NW_CAMERA_ZOOM\[mapId\] \* 0\.92/, '1.4.602 shipping arrow has no zoom nudge')
   const dragAt1 = camPanDragDelta(rest375[0], rest375[1], -60, -80, 375, 667, 1)
   assert.equal(dragAt1[1], 0, '1.4.602 rest zoom vertical pan slack')
   assert.equal(camEasyHasVerticalPan(375, 667, NW_CAMERA_ZOOM_EASY), false, '1.4.602 no vertical pan at rest')

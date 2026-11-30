@@ -6725,6 +6725,11 @@ body:has(.defend-page.is-easy-watch .nw-wave-survived):has(.defend-page.is-easy-
   display: none;
 }
 
+/* 1.4.602 Easy rest: shift Heaven left at cam-on so zoom-1 rest clears the lamp rail before #818 hide kicks in. */
+.defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) g.defend-heaven .defend-heaven-body {
+  transform: translate(-28px, 0);
+}
+
 /* 1.4.566 Easy lamp mark. A stroke glyph replaces the F/S letters. Hard keeps the roman pip. */
 .lamp-upgrade-glyph {
   fill: none;

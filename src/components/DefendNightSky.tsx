@@ -161,12 +161,14 @@ export function DefendNightSky({
                 d="M280 292 C 400 210, 500 90, 572 36"
               />
               <g className="defend-heaven" transform={`translate(${HEAVEN_POINT.x} ${HEAVEN_POINT.y})`}>
-                <circle className="defend-heaven-glow" r="36" />
-                <path className="defend-heaven-wall" d="M-28 14 l12-16 10 8 8-12 10 8 10-10 10 14 v16 H-28 Z" />
-                <path className="defend-heaven-gate" d="M-6 22 v-12 a6 8 0 0 1 12 0 v12" />
-                <text className="defend-heaven-label" y="-22" textAnchor="middle">
-                  City of Heaven
-                </text>
+                <g className="defend-heaven-body">
+                  <circle className="defend-heaven-glow" r="36" />
+                  <path className="defend-heaven-wall" d="M-28 14 l12-16 10 8 8-12 10 8 10-10 10 14 v16 H-28 Z" />
+                  <path className="defend-heaven-gate" d="M-6 22 v-12 a6 8 0 0 1 12 0 v12" />
+                  <text className="defend-heaven-label" y="-22" textAnchor="middle">
+                    City of Heaven
+                  </text>
+                </g>
               </g>
               <path d="M-10 368 Q 180 340 320 358 T 660 372 V430 H-10 Z" fill="#148a48" />
               <g className="defend-porch" transform="translate(564 292)">
