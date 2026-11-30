@@ -423,3 +423,28 @@
   font-size: clamp(1.05rem, 5vw, 1.45rem);
   letter-spacing: 0.14em;
 }
+
+/* 1.4.603: Easy win praise stays fixed so win docks stay on-screen (#1021). */
+.support-toast[data-easy-win-praise='yes'] {
+  position: fixed;
+  left: 50%;
+  top: 12%;
+  transform: translateX(-50%);
+  z-index: 33;
+  width: min(92vw, 22rem);
+  margin: 0;
+  pointer-events: auto;
+  max-width: calc(100vw - 16px);
+}
+
+.support-toast[data-easy-win-praise='yes'] .win-burst {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.support-toast[data-easy-win-praise='yes'] .win-flash,
+.support-toast[data-easy-win-praise='yes'] .win-ring {
+  position: absolute;
+}
