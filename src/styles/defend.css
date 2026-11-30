@@ -2085,6 +2085,11 @@ button.defend-cross-lamp {
   pointer-events: all;
 }
 
+/* 1.4.602 Easy phone camera on: one gold ring on the cue hit (face glow stays filter-only for scans). */
+.defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .defend-raider.is-easy-cue .defend-raider-hit {
+  box-shadow: 0 0 0 2px #ffcc33;
+}
+
 /* 1.4.435: the boss is tappable even when a faster walker holds the lead glow. */
 .defend-page.is-easy-tap .defend-raider.is-boss .defend-raider-hit {
   pointer-events: all;

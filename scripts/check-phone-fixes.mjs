@@ -22,8 +22,10 @@ import { SOURCE_DIG_AGAIN } from '../src/lib/sourceDig.ts'
 import { GEM_SIGHT_CUE } from '../src/lib/gemJar.ts'
 import { buildGemPuzzle } from '../src/lib/gemSearch.ts'
 import {
+  NW_CAMERA_ZOOM,
   NW_CAMERA_ZOOM_EASY,
   NW_CAM_FOLLOW_MAX_STEP_PX,
+  NW_CAM_TOUCH_HOLD_MS,
   NW_CAM_ZOOM_RETURN_MS,
 } from '../src/components/nwCamera.ts'
 
@@ -336,7 +338,14 @@ async function waitForFirstWalkerVisible(page, ceilingMs = FIRST_WALKER_VISIBLE_
   assert.fail(`first walker visible within ${ceilingMs}ms`)
 }
 
-async function openMap(browser, port, width, height, map, { motion = false, search = '?playtest=1&nwSeed=2', baseURL } = {}) {
+async function openMap(
+  browser,
+  port,
+  width,
+  height,
+  map,
+  { motion = false, search = '?playtest=1&nwSeed=2', baseURL, phoneCamDefault = false, save = SAVE } = {},
+) {
   const context = await browser.newContext({
     baseURL: baseURL || `http://127.0.0.1:${port}/`,
     viewport: { width, height },
@@ -345,10 +354,10 @@ async function openMap(browser, port, width, height, map, { motion = false, sear
   })
   await context.addInitScript(
     (payload) => localStorage.setItem(payload.key, JSON.stringify(payload.save)),
-    { key: STORAGE_KEY, save: SAVE },
+    { key: STORAGE_KEY, save },
   )
   const page = await context.newPage()
-  const query = search.includes('nwCam=') ? search : `${search}&nwCam=0`
+  const query = search.includes('nwCam=') ? search : phoneCamDefault ? search : `${search}&nwCam=0`
   const withMap = map === 'a2' ? query : `${query}&nwMap=${map}`
   const live = baseURL && /github\.io\//.test(baseURL)
   const dest = live
@@ -10509,7 +10518,11 @@ async function sampleUnlockToastOverlap(page, bannerClipMut = false) {
   }, bannerClipMut)
 }
 
-const NW_EASY_CAM_SEARCH = '?playtest=1&nwSeed=2&nwMap=a2&nwRound=3&nwLamps=4&nwCam=1&nwDebug=1'
+const NW_EASY_CAM_SEARCH = '?playtest=1&nwSeed=2&nwMap=a2&nwRound=3&nwLamps=4&nwDebug=1'
+const NW_HARD_SAVE = {
+  ...SAVE,
+  progress: { ...SAVE.progress, easyMode: false },
+}
 const NW_EASY_CAM_SIZES = [
   [375, 667],
   [390, 844],
@@ -10527,6 +10540,48 @@ async function nwCamTransform(page) {
   })
 }
 
+async function nwWaveGoldCount(page) {
+  return page.evaluate(() => {
+    const goldTone = (value) => {
+      const re = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?/g
+      let match
+      while ((match = re.exec(value || ''))) {
+        const r = Number(match[1])
+        const g = Number(match[2])
+        const b = Number(match[3])
+        const a = match[4] === undefined ? 1 : Number(match[4])
+        if (a >= 0.3 && r > 190 && g > 140 && b < 120 && r > b + 60 && g > b + 30) return true
+      }
+      return false
+    }
+    const root = document.querySelector('.defend-page')
+    if (!root) return 0
+    const chrome =
+      'button, .defend-abilities, .defend-boost, .defend-tower-card, .defend-path-pip, .nw-balloon-orb, .defend-wave, .defend-ability-stock, .defend-raider.is-easy-cue .defend-raider-hit, .defend-raider.is-easy-cue .defend-raider-face'
+    return [...root.querySelectorAll(chrome)]
+      .filter((node) => !node.closest('.defend-nw-debug'))
+      .filter((node) => {
+        const rect = node.getBoundingClientRect()
+        const style = getComputedStyle(node)
+        return rect.width > 1 && rect.height > 1 && style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0
+      })
+      .filter((node) => {
+        const style = getComputedStyle(node)
+        const text = [...node.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim())
+        const border = ['Top', 'Right', 'Bottom', 'Left'].some(
+          (side) => style[`border${side}Width`] !== '0px' && goldTone(style[`border${side}Color`]),
+        )
+        return (
+          goldTone(style.backgroundImage) ||
+          goldTone(style.backgroundColor) ||
+          border ||
+          goldTone(style.boxShadow) ||
+          (text && goldTone(style.color))
+        )
+      }).length
+  })
+}
+
 /** 1.4.602 (#1020): Easy phone camera rests zoomed out, follow eases, pinch returns home. */
 async function checkNwEasyCamZoomOut(browser, port, errors) {
   const seen = new Set()
@@ -10536,19 +10591,57 @@ async function checkNwEasyCamZoomOut(browser, port, errors) {
     console.log(line)
     errors.push(line)
   }
+  {
+    assert.equal(NW_CAMERA_ZOOM.a2, 1.4, 'checkNwEasyCamZoomOut hard table zoom still 1.4')
+    const hardCtx = await browser.newContext({
+      baseURL: `http://127.0.0.1:${port}/`,
+      viewport: { width: 375, height: 667 },
+      deviceScaleFactor: 1,
+    })
+    await hardCtx.addInitScript(
+      (payload) => localStorage.setItem(payload.key, JSON.stringify(payload.save)),
+      { key: STORAGE_KEY, save: NW_HARD_SAVE },
+    )
+    const hardPage = await hardCtx.newPage()
+    try {
+      await hardPage.goto('/?playtest=1')
+      await hardPage.getByRole('button', { name: 'Hold the night' }).click()
+      await hardPage.locator('.defend-board').waitFor()
+      assert.equal(await hardPage.locator('.defend-page.is-easy-watch').count(), 0, 'checkNwEasyCamZoomOut hard easy-watch')
+      assert.equal(await hardPage.locator('.nw-cam[data-nw-cam="on"]').count(), 0, 'checkNwEasyCamZoomOut hard cam stays off')
+      const zoom = await hardPage.evaluate(() => {
+        const node = document.querySelector('.nw-zoom')
+        if (!node) return null
+        const t = getComputedStyle(node).transform
+        return t === 'none' ? 1 : new DOMMatrix(t).a
+      })
+      assert.ok(zoom == null || Math.abs(zoom - 1) < 0.02, `checkNwEasyCamZoomOut hard nw-zoom scale=${zoom}`)
+      console.log(`checkNwEasyCamZoomOut ok hard375 tableZoom=${NW_CAMERA_ZOOM.a2} cam=off scale=${zoom ?? 'none'}`)
+    } finally {
+      await hardPage.close()
+      await hardCtx.close()
+    }
+  }
   for (const [width, height] of NW_EASY_CAM_SIZES) {
     const size = `${width}x${height}`
     const { context, page } = await openMap(browser, port, width, height, 'a2', {
       motion: true,
       search: NW_EASY_CAM_SEARCH,
+      phoneCamDefault: true,
     })
     page.on('pageerror', (error) => errors.push(`${size} ${error}`))
+    let localFail = false
     try {
+      const camDefault = await page.evaluate(() => document.querySelector('.nw-cam')?.getAttribute('data-nw-cam'))
+      if (camDefault !== 'on') fail(`checkNwEasyCamZoomOut fail ${size} defaultCam=${camDefault ?? 'missing'}`)
       await page.locator('.nw-cam[data-nw-cam="on"]').waitFor({ timeout: 12_000 })
       const plantRest = await nwCamTransform(page)
-      if (!plantRest) fail(`checkNwEasyCamZoomOut fail ${size} cam=missing`)
-      else if (Math.abs(plantRest.z - NW_CAMERA_ZOOM_EASY) > 1e-3) {
+      if (!plantRest) {
+        fail(`checkNwEasyCamZoomOut fail ${size} cam=missing`)
+        localFail = true
+      } else if (Math.abs(plantRest.z - NW_CAMERA_ZOOM_EASY) > 1e-3) {
         fail(`checkNwEasyCamZoomOut fail ${size} restScale=${plantRest.z.toFixed(4)} want=${NW_CAMERA_ZOOM_EASY}`)
+        localFail = true
       }
       await page.locator('.defend-go').click()
       await page.locator('.defend-page.is-easy-tap').waitFor()
@@ -10556,57 +10649,95 @@ async function checkNwEasyCamZoomOut(browser, port, errors) {
       await page.waitForFunction(() => document.querySelectorAll('.defend-walker-tap').length >= 1, null, {
         timeout: 35_000,
       })
+      await page.locator('.defend-raider.is-easy-cue').first().waitFor({ timeout: 20_000 })
+      await page.evaluate((hold) => {
+        window.dispatchEvent(
+          new CustomEvent('silver-city-nw-cam-user', {
+            detail: { z: 1.35, touchAgo: hold + 250, holdZoom: true, cue: { x: 710, y: 180 } },
+          }),
+        )
+      }, NW_CAM_TOUCH_HOLD_MS)
+      const follow0 = await nwCamTransform(page)
+      if (!follow0 || follow0.z < 1.28) {
+        fail(`checkNwEasyCamZoomOut fail ${size} followZoom=${follow0?.z ?? 'null'}`)
+        localFail = true
+      }
+      await page.waitForTimeout(120)
       let maxStepPx = 0
-      let prev = plantRest
-      let gold = 0
-      for (let frame = 0; frame < 72; frame += 1) {
+      let totalPanPx = 0
+      let prev = await nwCamTransform(page)
+      const followStart = prev
+      for (let frame = 0; frame < 90; frame += 1) {
         const snap = await nwCamTransform(page)
         if (!snap) {
-          fail(`checkNwEasyCamZoomOut fail ${size} wave frame=${frame} cam=missing`)
+          fail(`checkNwEasyCamZoomOut fail ${size} follow frame=${frame} cam=missing`)
+          localFail = true
           break
         }
-        if (Math.abs(snap.z - NW_CAMERA_ZOOM_EASY) > 1e-3) {
-          fail(`checkNwEasyCamZoomOut fail ${size} waveScale=${snap.z.toFixed(4)} frame=${frame}`)
+        if (snap.z < 1.28) {
+          fail(`checkNwEasyCamZoomOut fail ${size} followScale=${snap.z.toFixed(4)} frame=${frame}`)
+          localFail = true
           break
         }
-        if (prev) maxStepPx = Math.max(maxStepPx, Math.hypot(snap.tx - prev.tx, snap.ty - prev.ty))
+        if (prev && frame >= 4) {
+          const step = Math.hypot(snap.tx - prev.tx, snap.ty - prev.ty)
+          maxStepPx = Math.max(maxStepPx, step)
+        }
         prev = snap
-        await page.waitForTimeout(45)
+        await page.waitForTimeout(40)
       }
+      const followEnd = prev
+      if (followStart && followEnd) {
+        totalPanPx = Math.hypot(followEnd.tx - followStart.tx, followEnd.ty - followStart.ty)
+      }
+      if (totalPanPx <= 40) fail(`checkNwEasyCamZoomOut fail ${size} totalPanPx=${totalPanPx.toFixed(2)} want>40`)
+      if (maxStepPx <= 0) fail(`checkNwEasyCamZoomOut fail ${size} maxStepPx=0 follow never moved`)
       if (maxStepPx > NW_CAM_FOLLOW_MAX_STEP_PX) {
         fail(`checkNwEasyCamZoomOut fail ${size} maxStepPx=${maxStepPx.toFixed(2)} cap=${NW_CAM_FOLLOW_MAX_STEP_PX}`)
-      } else {
-        gold += 1
-        console.log(
-          `checkNwEasyCamZoomOut ok ${size} frames=72 maxStepPx=${maxStepPx.toFixed(2)} restScale=${NW_CAMERA_ZOOM_EASY} gold=${gold}`,
-        )
+        localFail = true
       }
       await page.getByRole('button', { name: 'Pause walkers' }).click()
-      await page.evaluate(() => {
-        window.dispatchEvent(new CustomEvent('silver-city-nw-cam-user', { detail: { z: 1.35 } }))
-      })
-      await page.waitForTimeout(150)
-      const zoomed = await nwCamTransform(page)
-      if (!zoomed || zoomed.z < 1.2) {
-        fail(`checkNwEasyCamZoomOut fail ${size} simulatedZoom=${zoomed?.z ?? 'null'}`)
-      }
-      const t0 = Date.now()
+      await page.locator('.defend-raider.is-easy-cue').first().waitFor({ timeout: 8_000 })
+      const goldAtReturn = await nwWaveGoldCount(page)
+      if (goldAtReturn !== 1) fail(`checkNwEasyCamZoomOut fail ${size} returnSetupGold=${goldAtReturn} want=1`)
+      const returnT0 = Date.now()
+      await page.evaluate((hold) => {
+        window.dispatchEvent(
+          new CustomEvent('silver-city-nw-cam-user', {
+            detail: { z: 1.35, touchAgo: hold + 5, holdZoom: false },
+          }),
+        )
+      }, NW_CAM_TOUCH_HOLD_MS)
+      let zoomReturnMs = -1
+      let returnFrames = 0
       let returned = false
-      while (Date.now() - t0 < NW_CAM_ZOOM_RETURN_MS + 1500) {
+      while (Date.now() - returnT0 < NW_CAM_ZOOM_RETURN_MS + 400) {
         const snap = await nwCamTransform(page)
+        const goldCount = await nwWaveGoldCount(page)
+        returnFrames += 1
+        if (goldCount !== 1) fail(`checkNwEasyCamZoomOut fail ${size} returnGold=${goldCount} frame=${returnFrames}`)
         if (snap && Math.abs(snap.z - NW_CAMERA_ZOOM_EASY) < 1e-2) {
+          zoomReturnMs = Date.now() - returnT0
           returned = true
           break
         }
-        await page.waitForTimeout(60)
+        await page.waitForTimeout(45)
       }
-      const returnMs = Date.now() - t0
-      if (!returned) fail(`checkNwEasyCamZoomOut fail ${size} zoomReturnMs=${returnMs} cap=${NW_CAM_ZOOM_RETURN_MS + 1500}`)
-      else {
-        gold += 1
-        console.log(`checkNwEasyCamZoomOut ok ${size} zoomReturnMs=${returnMs} gold=${gold}`)
+      if (!returned) {
+        fail(`checkNwEasyCamZoomOut fail ${size} zoomReturnMs=timeout cap=${NW_CAM_ZOOM_RETURN_MS + 400}`)
+        localFail = true
+      } else if (zoomReturnMs < NW_CAM_ZOOM_RETURN_MS * 0.85) {
+        fail(`checkNwEasyCamZoomOut fail ${size} zoomReturnMs=${zoomReturnMs} fast cap=${NW_CAM_ZOOM_RETURN_MS}`)
+        localFail = true
+      } else if (zoomReturnMs > NW_CAM_ZOOM_RETURN_MS + 350) {
+        fail(`checkNwEasyCamZoomOut fail ${size} zoomReturnMs=${zoomReturnMs} slow cap=${NW_CAM_ZOOM_RETURN_MS + 350}`)
+        localFail = true
       }
-      assert.equal(gold, 2, `checkNwEasyCamZoomOut gold ${size} count=${gold}`)
+      if (!localFail && !seen.size) {
+        console.log(
+          `checkNwEasyCamZoomOut ok ${size} defaultCam=on restScale=${NW_CAMERA_ZOOM_EASY} totalPanPx=${totalPanPx.toFixed(2)} maxStepPx=${maxStepPx.toFixed(2)} zoomReturnMs=${zoomReturnMs} returnFrames=${returnFrames} gold=1`,
+        )
+      }
     } finally {
       await context.close()
     }

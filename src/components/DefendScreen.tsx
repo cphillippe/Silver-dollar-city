@@ -302,7 +302,9 @@ import {
   focusPan,
   NW_CAMERA_ZOOM_EASY,
   NW_CAM_FOLLOW_EASE,
+  NW_CAM_FOLLOW_MAX_STEP_PX,
   NW_CAM_TOUCH_HOLD_MS,
+  NW_CAM_ZOOM_RETURN_MS,
   NW_TAP_SLOP,
   nwCamUserZoom,
   nwCameraOn,
@@ -942,6 +944,9 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
   const camS0 = camWorld(boardBox.w, boardBox.h, 1).s0
   const camPinchRef = useRef<{ dist: number; z: number } | null>(null)
   const camPointersRef = useRef(new Map<number, { x: number; y: number }>())
+  const camZoomReturnStart = useRef<{ from: number; at: number } | null>(null)
+  const camZoomHoldRef = useRef(false)
+  const camPlaytestCueRef = useRef<{ x: number; y: number } | null>(null)
   const camPanRef = useRef<[number, number]>([0, 0])
   const [camPan, setCamPan] = useState<[number, number]>([0, 0])
   const camRaf = useRef(0)
@@ -1170,7 +1175,12 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
           if (camMarkerShare(point, NW_CUE_FACE_R, view, f.insets) + 1e-6 < NW_CUE_MIN_SHARE) {
             const [tx, ty] = focusPan(point, f.W, f.H, f.world.s0, camUserZRef.current, f.insets)
             const [cx, cy] = camPanRef.current
-            camApply(cx + (tx - cx) * NW_CAM_FOLLOW_EASE, cy + (ty - cy) * NW_CAM_FOLLOW_EASE, false)
+            const dx = tx - cx
+            const dy = ty - cy
+            const dist = Math.hypot(dx, dy)
+            const alpha =
+              dist > 1e-3 ? Math.min(NW_CAM_FOLLOW_EASE, NW_CAM_FOLLOW_MAX_STEP_PX / dist) : 0
+            camApply(cx + dx * alpha, cy + dy * alpha, false)
           }
         }
       }
@@ -1184,24 +1194,38 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
     if (!camOn) return
     let frame = 0
     const easeZoomHome = () => {
-      const idle = performance.now() - camLastTouchAt.current >= NW_CAM_TOUCH_HOLD_MS
-      if (idle && camPointerDown.current < 1 && camUserZRef.current > NW_CAMERA_ZOOM_EASY + 1e-4) {
-        const next = nwCamUserZoom(
-          camUserZRef.current + (NW_CAMERA_ZOOM_EASY - camUserZRef.current) * 0.12,
-          mapId,
-        )
-        if (Math.abs(next - camUserZRef.current) > 1e-4) {
+      const now = performance.now()
+      const idle = now - camLastTouchAt.current >= NW_CAM_TOUCH_HOLD_MS
+      if (!idle || camPointerDown.current > 0 || camZoomHoldRef.current) {
+        camZoomReturnStart.current = null
+      } else if (camUserZRef.current > NW_CAMERA_ZOOM_EASY + 1e-4) {
+        if (!camZoomReturnStart.current) {
+          camZoomReturnStart.current = { from: camUserZRef.current, at: now }
+        }
+        const elapsed = now - camZoomReturnStart.current.at
+        const t = Math.min(1, elapsed / NW_CAM_ZOOM_RETURN_MS)
+        const eased =
+          camZoomReturnStart.current.from + (NW_CAMERA_ZOOM_EASY - camZoomReturnStart.current.from) * t
+        const next = nwCamUserZoom(eased, mapId)
+        if (Math.abs(next - camUserZRef.current) > 1e-5) {
           camUserZRef.current = next
           setCamUserZ(next)
         }
+        if (t >= 1) camZoomReturnStart.current = null
+      } else {
+        camZoomReturnStart.current = null
       }
       if (idle && camPointerDown.current < 1 && camUserZRef.current <= NW_CAMERA_ZOOM_EASY + 1e-3) {
         const f = camFrame()
         if (f) {
           const [rx, ry] = camRestPan(f.W, f.H, f.world.s0, NW_CAMERA_ZOOM_EASY, f.insets)
           const [cx, cy] = camPanRef.current
-          if (Math.hypot(rx - cx, ry - cy) > 0.6) {
-            camApply(cx + (rx - cx) * 0.12, cy + (ry - cy) * 0.12, false)
+          const rdx = rx - cx
+          const rdy = ry - cy
+          const rdist = Math.hypot(rdx, rdy)
+          if (rdist > 0.6) {
+            const alpha = Math.min(0.12, NW_CAM_FOLLOW_MAX_STEP_PX / rdist)
+            camApply(cx + rdx * alpha, cy + rdy * alpha, false)
           }
         }
       }
@@ -1282,12 +1306,33 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
   useEffect(() => {
     if (!nightPlaytest || !camOn) return
     const onPlaytestZoom = (event: Event) => {
-      const detail = (event as CustomEvent<{ z?: number }>).detail
-      if (typeof detail?.z !== 'number') return
-      stampCamTouch()
-      const next = nwCamUserZoom(detail.z, mapId)
-      camUserZRef.current = next
-      setCamUserZ(next)
+      const detail = (event as CustomEvent<{
+        z?: number
+        touchAgo?: number
+        tx?: number
+        ty?: number
+        holdZoom?: boolean
+        cue?: { x: number; y: number }
+      }>).detail
+      if (!detail) return
+      if (typeof detail.holdZoom === 'boolean') camZoomHoldRef.current = detail.holdZoom
+      if (detail.cue && typeof detail.cue.x === 'number' && typeof detail.cue.y === 'number') {
+        camPlaytestCueRef.current = { x: detail.cue.x, y: detail.cue.y }
+        camCuePlateRef.current = camPlaytestCueRef.current
+      }
+      if (typeof detail.touchAgo === 'number') {
+        camLastTouchAt.current = performance.now() - detail.touchAgo
+        camZoomReturnStart.current = null
+      }
+      if (typeof detail.z === 'number') {
+        const next = nwCamUserZoom(detail.z, mapId)
+        camUserZRef.current = next
+        setCamUserZ(next)
+        if (typeof detail.touchAgo !== 'number') stampCamTouch()
+      }
+      if (typeof detail.tx === 'number' && typeof detail.ty === 'number') {
+        camApply(detail.tx, detail.ty, true)
+      }
     }
     window.addEventListener('silver-city-nw-cam-user', onPlaytestZoom)
     return () => window.removeEventListener('silver-city-nw-cam-user', onPlaytestZoom)
@@ -4158,7 +4203,11 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
   const tapAt = tapTarget ? walkerDrawAt(tapTarget, walkNow) : null
   const midWave = phase === 'wave' && !won
   camCuePlateRef.current =
-    camOn && tapAt && midWave && easyTap && tapTarget && !walkInHeld(tapTarget, walkNow) ? { x: tapAt.x, y: tapAt.y } : null
+    nightPlaytest && camPlaytestCueRef.current && midWave
+      ? camPlaytestCueRef.current
+      : camOn && tapAt && midWave && easyTap && tapTarget && !walkInHeld(tapTarget, walkNow)
+        ? { x: tapAt.x, y: tapAt.y }
+        : null
   const tapPos = tapAt && boardBox.w > 0 ? boardPoint(tapAt.x, tapAt.y) : null
   const upgradePoint =
     upgradeAt && boardBox.w > 0
@@ -4390,7 +4439,7 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
           }}
         />
       ) : null}
-      {mapArrow && camDims ? (
+      {mapArrow && camDims && camUserZ <= NW_CAMERA_ZOOM_EASY + 1e-3 ? (
         <button
           type="button"
           className="nw-seat-arrow"

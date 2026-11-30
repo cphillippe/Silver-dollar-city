@@ -1979,13 +1979,19 @@ assert.equal(playerVisibleChangeTitle(latestChange('1.4.602').title), null, '1.4
   assert.match(phone602, /NW_EASY_CAM_SIZES/, '1.4.602 easy cam sizes are pinned')
   assert.match(
     phone602,
-    /checkNwEasyCamZoomOut ok \$\{size\} frames=72 maxStepPx=\$\{maxStepPx\.toFixed\(2\)\} restScale=\$\{NW_CAMERA_ZOOM_EASY\} gold=\$\{gold\}/,
-    '1.4.602 easy cam ok logs maxStepPx with gold',
+    /checkNwEasyCamZoomOut ok \$\{size\} defaultCam=on restScale=\$\{NW_CAMERA_ZOOM_EASY\} totalPanPx=.*maxStepPx=.*zoomReturnMs=.*gold=1/,
+    '1.4.602 easy cam ok logs follow, return, and gold=1',
   )
+  assert.match(phone602, /phoneCamDefault: true/, '1.4.602 easy cam opens without nwCam=1')
+  assert.match(phone602, /returnGold=\$\{goldCount\}/, '1.4.602 easy cam return samples gold count')
+  assert.match(phone602, /NW_CAM_TOUCH_HOLD_MS/, '1.4.602 easy cam check uses touch hold')
+  assert.match(screen602, /camZoomReturnStart/, '1.4.602 zoom return is time-boxed')
+  assert.match(screen602, /NW_CAM_ZOOM_RETURN_MS/, '1.4.602 DefendScreen uses zoom return ms')
+  assert.match(screen602, /camUserZ <= NW_CAMERA_ZOOM_EASY \+ 1e-3 \?/, '1.4.602 hides the gold arrow while zoomed')
   assert.match(
-    phone602,
-    /checkNwEasyCamZoomOut ok \$\{size\} zoomReturnMs=\$\{returnMs\} gold=\$\{gold\}/,
-    '1.4.602 easy cam ok logs zoom return',
+    readFileSync(new URL('../src/styles/defend.css', import.meta.url), 'utf8'),
+    /is-easy-watch:has\(\.nw-cam\[data-nw-cam='on'\]\) \.defend-raider\.is-easy-cue \.defend-raider-hit/,
+    '1.4.602 cue hit wears a gold scan ring when the camera is on',
   )
   const countNwEasyCamDefs = (src) =>
     [...src.matchAll(/\basync function checkNwEasyCamZoomOut\b/g)].length +

@@ -26,7 +26,10 @@ export const NW_CAM_FOLLOW_EASE = 0.12
 /** Playwright guard: one frame of auto-follow pan above this is a snap fail. */
 export const NW_CAM_FOLLOW_MAX_STEP_PX = 24
 
-/** After the touch hold, user zoom eases back to {@link NW_CAMERA_ZOOM_EASY} within about this long. */
+/**
+ * After {@link NW_CAM_TOUCH_HOLD_MS} idle, user zoom linearly eases to rest over this duration (ms).
+ * Product and scans use the same constant.
+ */
 export const NW_CAM_ZOOM_RETURN_MS = 2200
 
 /** Plate point the camera opens on, by map. */
