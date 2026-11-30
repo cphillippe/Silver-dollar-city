@@ -48,7 +48,6 @@ import { GEM_BURST, playGemPop, prefersReducedMotion } from '../../lib/juice'
 import { storyPanelsFor, type StoryPanel } from '../../lib/storyPanels'
 import { StoryPanelArt } from '../StoryPanelArt'
 import { ROAD_HELP_FACE, ROAD_HURT_FACE } from '../../content/panelBlast'
-import { EasyWinPraise } from './EasyWinPraise'
 import { WinBurst } from './WinBurst'
 
 interface RoadMazePlayProps {
@@ -681,7 +680,6 @@ export function RoadMazePlay({
       {won ? (
         <div className="maze-win-end" aria-live="polite">
           <WinBurst play={winStamp} stamp={ROAD_MAZE_WIN} />
-          <EasyWinPraise play={winStamp} />
           <MatchTakeaway lineId={lineId} title={win.title.trim() || ROAD_MAZE_CLAIM} />
         </div>
       ) : (

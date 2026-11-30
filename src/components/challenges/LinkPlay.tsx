@@ -9,7 +9,6 @@ import { Avatar } from '../Avatar'
 import { PlaceGlyph } from '../Landmark'
 import { PuzzleHint } from './PuzzleHint'
 import { PuzzleLead } from './PuzzleLead'
-import { EasyWinPraise } from './EasyWinPraise'
 import { WinBurst } from './WinBurst'
 
 interface LinkPlayProps {
@@ -289,7 +288,6 @@ export function LinkPlay({ challenge, onMiss, onSolved, onPeek, onEasyStop, stre
     return (
       <div className="play is-link is-wizard is-finale">
         <WinBurst play stamp={easy ? EASY.matchWin : hardStamp} />
-        {easy ? <EasyWinPraise play /> : null}
         <p className="link-complete" role="status">
           {easy
             ? EASY.matchDone

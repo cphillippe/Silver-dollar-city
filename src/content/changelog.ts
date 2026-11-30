@@ -31,7 +31,13 @@ export const CHANGELOG: ChangeNote[] = [
     version: '1.4.603',
     title: 'A cheer when you win',
     when: '2026-11-30',
-    items: ['Win any Easy game and you get a cheer.', 'Refs #1021.'],
+    items: ['Win a Match, Gem or Lock In game and you get a cheer.', 'Refs #1021.'],
+  },
+  {
+    version: '1.4.601',
+    title: 'Behind the scenes: Easy NW wave banner rail overlap guard',
+    when: '2026-11-26',
+    items: ['Nothing changes for players yet.', 'Refs #998.', 'Refs #1010.', 'Refs #1011.'],
   },
   {
     version: '1.4.600',

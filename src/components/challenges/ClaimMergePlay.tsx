@@ -30,7 +30,6 @@ import {
 import { GEM_BURST, playGemPop, prefersReducedMotion } from '../../lib/juice'
 import { MatchTakeaway } from '../HeldTriad'
 import type { StoryPanel } from '../../lib/storyPanels'
-import { EasyWinPraise } from './EasyWinPraise'
 import { WinBurst } from './WinBurst'
 
 interface ClaimMergePlayProps {
@@ -312,7 +311,6 @@ export function ClaimMergePlay({
         style={{ ['--bowl-w' as string]: `${BOWL_WIDTH}px`, ['--bowl-h' as string]: `${BOWL_HEIGHT}px` }}
       >
         <WinBurst play={view.won} stamp={CLAIM_MERGE_WIN} />
-        <EasyWinPraise play={view.won} />
         <span className="merge-danger" style={{ top: `${(DANGER_Y / BOWL_HEIGHT) * 100}%` }} />
         {!view.won && !view.overflow ? (
           <>

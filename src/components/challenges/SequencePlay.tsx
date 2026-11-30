@@ -12,7 +12,6 @@ import { easyWhoWhere, isEasy } from '../../lib/easy'
 import { resolveSequenceVisual, SEQUENCE_CROP, SEQUENCE_FIGURE } from '../../lib/sequenceArt'
 import { SEQUENCE_DECOY, sequenceVerse } from '../../lib/sequenceVerse'
 import { useProgress } from '../../store/progress'
-import { EasyWinPraise } from './EasyWinPraise'
 import { WinBurst } from './WinBurst'
 import { GhostSlot, StoryPiece, type StripCard } from './StoryPiece'
 
@@ -212,7 +211,6 @@ export function SequencePlay({ challenge, onMiss, onSolved, onPeek }: SequencePl
         aria-label="Story strip"
       >
         <WinBurst play={status === 'ok'} stamp="STORY SET!" />
-        {easy ? <EasyWinPraise play={status === 'ok'} /> : null}
         {challenge.items.map((item, index) => {
           const filled = chain[index]
           const awaiting = index === nextIndex && status !== 'ok'

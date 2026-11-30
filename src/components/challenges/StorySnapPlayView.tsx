@@ -7,7 +7,6 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { EasyWinPraise } from './EasyWinPraise'
 import { EASY, easyWhoWhere, isEasy } from '../../lib/easy'
 import {
   allBeatsLocked,
@@ -443,7 +442,6 @@ export function StorySnapPlayView({
         {toast ? <p className="match-toast">{toast}</p> : null}
       </div>
 
-      {easy && phase === 'open' ? <EasyWinPraise play /> : null}
       {claimShown ? (
         <section className="snap-result" data-snap-hold="open" aria-label="Story open">
           <p className="snap-result-win">{STORY_SNAP_WIN}</p>

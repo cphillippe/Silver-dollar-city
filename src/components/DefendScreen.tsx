@@ -280,7 +280,6 @@ import {
 import { insightScore, useProgress } from '../store/progress'
 import type { View } from '../types'
 import { TownReturn } from './TownReturn'
-import { EasyWinPraise } from './challenges/EasyWinPraise'
 import { WinBurst } from './challenges/WinBurst'
 import { DefendAbilityBar, type LampDragPhase } from './DefendAbilityBar'
 import { DefendNightBoard } from './DefendNightBoard'
@@ -958,6 +957,14 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
   const hadMapArrowRef = useRef(false)
   const camFirstRef = useRef<{ x: number; y: number } | null>(null)
   const camCuePlateRef = useRef<{ x: number; y: number } | null>(null)
+  const lastCuePlateRef = useRef<{ x: number; y: number } | null>(null)
+  const lastWaveCueSnapRef = useRef<{
+    x: number
+    y: number
+    gait?: Raider['gait']
+    boss?: boolean
+    turned?: string | boolean
+  } | null>(null)
   const camLastTouchAt = useRef(-Infinity)
   const camPointerDown = useRef(0)
   const [camDims, setCamDims] = useState<{ W: number; H: number; top: number } | null>(null)
@@ -4173,6 +4180,34 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
 
   // Pale Begin and the plant line follow how many lamps are standing, not ring slots.
   const jumpSearch = typeof window === 'undefined' ? '' : window.location.search
+  const nwPlaytestJump = nightWatchJumpAllowed(jumpSearch, readNightWatchDebug())
+  const nwWaveBannerCueProbe =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(jumpSearch).get('nwWaveBannerCueProbe') === '1' &&
+    nwPlaytestJump
+  const nwWaveBannerCueHoldMut =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(jumpSearch).get('nwWaveBannerCueHoldMut') === '1' &&
+    nwPlaytestJump
+  const nwWaveBannerShotHoldMut =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(jumpSearch).get('nwWaveBannerShotHoldMut') === '1' &&
+    nwPlaytestJump
+  if (midWave && easyTap && tapAt && tapTarget && !walkInHeld(tapTarget, walkNow)) {
+    const snap = {
+      x: tapAt.x,
+      y: tapAt.y,
+      gait: tapTarget.gait,
+      boss: tapTarget.boss,
+      turned: tapTarget.turned,
+    }
+    lastWaveCueSnapRef.current = snap
+    if (nwWaveBannerCueProbe) lastCuePlateRef.current = { x: tapAt.x, y: tapAt.y }
+  }
+  const bannerCueProbePlate =
+    nwWaveBannerCueProbe && phase === 'boost' && survivedRound != null ? lastCuePlateRef.current : null
+  const waveBannerCueHoldPlate =
+    nwWaveBannerCueHoldMut && phase === 'boost' && survivedRound != null ? lastWaveCueSnapRef.current : null
   const playtestBare =
     easy &&
     nightWatchLampCap(jumpSearch) === 0 &&
@@ -4848,6 +4883,11 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
                   shake={shake}
                   won={won}
                   phase={phase}
+                  waveSurvivedHold={easy && survivedRound != null}
+                  waveBannerCueHoldMut={nwWaveBannerCueHoldMut}
+                  waveBannerShotHoldMut={nwWaveBannerShotHoldMut}
+                  bannerCueProbePlate={bannerCueProbePlate}
+                  waveBannerCueHoldPlate={waveBannerCueHoldPlate}
                   fireBest={fireBest}
                   fireAtRaider={fireAtRaider}
                   easyTap={easyTap}
@@ -4983,7 +5023,14 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
               </p>
             ) : null}
             {unlockNote ? (
-              <p className="nw-skill-toast nw-map-toast" role="status">
+              <p
+                className="nw-skill-toast nw-map-toast"
+                role="status"
+                data-nw-unlock-toast={
+                  easy && survivedRound != null && unlockNote && waveIndex >= 17 ? 'yes' : undefined
+                }
+                data-nw-wave-stack={easy && survivedRound != null && unlockNote && waveIndex >= 23 ? 'yes' : undefined}
+              >
                 {unlockNote}
               </p>
             ) : null}
@@ -5016,7 +5063,6 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
         </>
       )}
       <WinBurst play={won && !juiceDone} stamp="Night held!" />
-      {easy ? <EasyWinPraise play={won && !juiceDone} /> : null}
     </main>
   )
 }

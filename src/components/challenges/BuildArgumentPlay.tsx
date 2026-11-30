@@ -8,7 +8,6 @@ import { burstStyle } from '../../lib/juice'
 import { easyLead } from '../../lib/words'
 import { PuzzleHint } from './PuzzleHint'
 import { PuzzleLead } from './PuzzleLead'
-import { EasyWinPraise } from './EasyWinPraise'
 import { WinBurst } from './WinBurst'
 
 interface BuildArgumentPlayProps {
@@ -231,7 +230,6 @@ export function BuildArgumentPlay({
       className={`play is-build is-onescreen ${guided ? 'is-deal' : ''} ${shake ? 'is-shake' : ''} ${status === 'ok' ? 'is-win' : ''}`}
     >
       <WinBurst play={status === 'ok'} />
-      {easy && status === 'ok' ? <EasyWinPraise play /> : null}
       {/* Easy Clear 1.4.171: ≤720 peels how/lead/hint chrome in sortHold.css so slots + bank stay above fold. */}
       {/* Easy Clear 1.4.187: ≤720 fills purple void in sortHold.css (invent Fun/Clear). */}
       {/* Easy Clear 1.4.203: ≤720 fills free-place purple void (non-deal slots·bank; deal fill 187 stays). */}

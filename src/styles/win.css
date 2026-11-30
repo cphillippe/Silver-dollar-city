@@ -448,3 +448,10 @@
 .support-toast[data-easy-win-praise='yes'] .win-ring {
   position: absolute;
 }
+
+/* 1.4.603: Lock In win sits praise above the gold Continue dock (#1021). */
+html[data-easy='on'] .why-blast.is-win .support-toast[data-easy-win-praise='yes'] {
+  top: auto;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 5.75rem);
+  width: min(88vw, 20rem);
+}
