@@ -1952,11 +1952,11 @@ assert.match(
 // 1.4.603: Shared Easy win praise popup with three-line rotation (#1021).
 assert.equal(APP_VERSION, '1.4.603')
 assert.equal(CHANGELOG[0].version, '1.4.603', '1.4.603 is the newest row')
-assert.equal(latestChange('1.4.603').title, 'Win praise', '1.4.603 changelog title')
+assert.equal(latestChange('1.4.603').title, 'A cheer when you win', '1.4.603 changelog title')
 assert.match(latestChange('1.4.603').items.join('\n'), /Win any Easy game and you get a cheer\./, '1.4.603 player note')
 assert.match(latestChange('1.4.603').items.join('\n'), /Refs #1021/, '1.4.603 changelog refs #1021')
 assert.doesNotMatch(latestChange('1.4.603').items.join('\n'), /Fixes #|Closes #|Resolves #/, '1.4.603 changelog avoids GitHub close keywords')
-assert.equal(playerVisibleChangeTitle(latestChange('1.4.603').title), 'Win praise', '1.4.603 title is player-facing')
+assert.equal(playerVisibleChangeTitle(latestChange('1.4.603').title), 'A cheer when you win', '1.4.603 title is player-facing')
 {
   const praise603 = readFileSync(new URL('../src/lib/easyWinPraise.ts', import.meta.url), 'utf8')
   const easy603 = readFileSync(new URL('../src/lib/easyUi.ts', import.meta.url), 'utf8')
