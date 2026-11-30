@@ -88,19 +88,23 @@ const pinLine = `assert.equal(APP_VERSION, '${old}')`
 const newestPair = new RegExp(
   `assert\\.equal\\(APP_VERSION, '${esc(old)}'\\)\\nassert\\.equal\\(CHANGELOG\\[0\\]\\.version, '${esc(old)}', '${esc(old)} is the newest row'\\)\\n`,
 )
+const positional = /^(assert\.equal\(CHANGELOG\[)([1-9]\d*)(\]\.version, )/gm
 for (const name of readdirSync(rel('scripts')).filter((n) => /^check-.*\.mjs$/.test(n)).sort()) {
   const p = `scripts/${name}`
   const src = read(p)
   if (name === 'check-city.mjs') {
     if (!newestPair.test(src)) throw new Error('ship-update: check-city newest-row pin not found')
     edit(p, (s) =>
-      s.replace(
-        newestPair,
-        `assert.equal(APP_VERSION, '${next}')\nassert.equal(CHANGELOG[0].version, '${next}', '${next} is the newest row')\n` +
-          `assert.ok(CHANGELOG.some((note) => note.version === '${next}'), '${next} changelog row')\n` +
-          `assert.doesNotMatch(latestChange('${next}').items.join('\\n'), /Fixes #|Closes #|Resolves #/, '${next} changelog avoids GitHub close keywords')\n` +
-          `assert.ok(CHANGELOG.some((note) => note.version === '${old}'), '${old} changelog row')\n`,
-      ),
+      s
+        // A new top row pushes every positional CHANGELOG[N] pin down one slot.
+        .replace(positional, (_m, a, n, b) => `${a}${Number(n) + 1}${b}`)
+        .replace(
+          newestPair,
+          `assert.equal(APP_VERSION, '${next}')\nassert.equal(CHANGELOG[0].version, '${next}', '${next} is the newest row')\n` +
+            `assert.ok(CHANGELOG.some((note) => note.version === '${next}'), '${next} changelog row')\n` +
+            `assert.doesNotMatch(latestChange('${next}').items.join('\\n'), /Fixes #|Closes #|Resolves #/, '${next} changelog avoids GitHub close keywords')\n` +
+            `assert.equal(CHANGELOG[1].version, '${old}', '${old} follows the newest row')\n`,
+        ),
     )
   } else if (src.includes(pinLine)) {
     edit(p, (s) => s.split(pinLine).join(`assert.equal(APP_VERSION, '${next}')`))
