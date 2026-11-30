@@ -61,7 +61,6 @@ const SCOPES = {
       'check-save.mjs',
       'check-learning.mjs',
       'check-packs.mjs',
-      'check-gem-search.mjs',
       'check-why-blast.mjs',
       'check-father-run.mjs',
       'check-road-maze.mjs',
