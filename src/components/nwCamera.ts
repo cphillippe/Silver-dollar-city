@@ -7,7 +7,10 @@ const PLATE_H = 1134
 /** A pointer that moves less than this many CSS px is still a tap. */
 export const NW_TAP_SLOP = 8
 
-/** Zoom on top of the fill scale `s0`, by map. */
+/** Easy default: the whole plate at fill scale (no extra crop zoom). */
+export const NW_CAMERA_ZOOM_EASY = 1
+
+/** Max pinch zoom on top of the fill scale `s0`, by map. */
 export const NW_CAMERA_ZOOM: Record<NightMapId, number> = {
   a2: 1.4,
   'far-hills': 1.6,
@@ -16,6 +19,15 @@ export const NW_CAMERA_ZOOM: Record<NightMapId, number> = {
   map05: 1.4,
   map06: 1.45,
 }
+
+/** Per-frame lerp for Easy auto-follow pan (not a snap). */
+export const NW_CAM_FOLLOW_EASE = 0.12
+
+/** Playwright guard: one frame of auto-follow pan above this is a snap fail. */
+export const NW_CAM_FOLLOW_MAX_STEP_PX = 24
+
+/** After the touch hold, user zoom eases back to {@link NW_CAMERA_ZOOM_EASY} within about this long. */
+export const NW_CAM_ZOOM_RETURN_MS = 2200
 
 /** Plate point the camera opens on, by map. */
 export const NW_CAMERA_FOCUS: Record<NightMapId, { x: number; y: number }> = {
@@ -100,6 +112,33 @@ export function camFrameInsets(
     hudColumnRight: NW_HUD_COLUMN_LEFT,
     hudColumnBottom: Math.max(0, NW_HUD_COLUMN_VIEWPORT_BOTTOM - frameTop),
   }
+}
+
+/** Clamp a requested user zoom between easy rest and the map cap. */
+export function nwCamUserZoom(z: number, mapId: NightMapId): number {
+  const cap = NW_CAMERA_ZOOM[mapId]
+  return Math.min(cap, Math.max(NW_CAMERA_ZOOM_EASY, z))
+}
+
+/** Rest pan at this zoom: plate centre in the clear window (full zoom-out default). */
+export function camRestPan(
+  W: number,
+  H: number,
+  s0: number,
+  z: number,
+  insets: CamInsets,
+): [number, number] {
+  const world = camWorld(W, H, z)
+  const k = s0 * z
+  const plateCx = PLATE_W / 2
+  const plateCy = PLATE_H / 2
+  const midY = (insets.top + (H - insets.bottom)) / 2
+  const ty = midY - plateCy * k
+  const screenY = ty + plateCy * k
+  const inBand = screenY >= insets.rightBand[0] && screenY <= insets.rightBand[1]
+  const right = W - (inBand ? insets.right : 0)
+  const tx = right / 2 - plateCx * k
+  return camClamp(tx, ty, W, H, world)
 }
 
 /** Pan that puts plate point `p` in the middle of the clear window, then clamps. */

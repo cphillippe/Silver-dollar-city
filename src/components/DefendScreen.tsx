@@ -296,13 +296,15 @@ import {
   camFrameInsets,
   camPoint,
   camToPlate,
+  camRestPan,
   camTransform,
   camWorld,
   focusPan,
-  NW_CAMERA_FOCUS,
-  NW_CAMERA_ZOOM,
+  NW_CAMERA_ZOOM_EASY,
+  NW_CAM_FOLLOW_EASE,
   NW_CAM_TOUCH_HOLD_MS,
   NW_TAP_SLOP,
+  nwCamUserZoom,
   nwCameraOn,
 } from './nwCamera'
 import { NightPaceControl } from './NightPaceControl'
@@ -933,8 +935,13 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
   const playingMap = playableNightMap(mapId)
   walkPlateRef.current = playingMap?.plate ?? NIGHT_MAP
   mapIdRef.current = mapId
-  const camZ = NW_CAMERA_ZOOM[mapId]
+  const camUserZRef = useRef(NW_CAMERA_ZOOM_EASY)
+  const [camUserZ, setCamUserZ] = useState(NW_CAMERA_ZOOM_EASY)
+  camUserZRef.current = camUserZ
+  const camZ = camOn ? camUserZ : NW_CAMERA_ZOOM_EASY
   const camS0 = camWorld(boardBox.w, boardBox.h, 1).s0
+  const camPinchRef = useRef<{ dist: number; z: number } | null>(null)
+  const camPointersRef = useRef(new Map<number, { x: number; y: number }>())
   const camPanRef = useRef<[number, number]>([0, 0])
   const [camPan, setCamPan] = useState<[number, number]>([0, 0])
   const camRaf = useRef(0)
@@ -1052,7 +1059,9 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
     const f = camFrame()
     if (!f) return
     stampCamTouch()
-    const [tx, ty] = focusPan(NW_CAMERA_FOCUS[mapId], f.W, f.H, f.world.s0, camZ, f.insets)
+    camUserZRef.current = NW_CAMERA_ZOOM_EASY
+    setCamUserZ(NW_CAMERA_ZOOM_EASY)
+    const [tx, ty] = camRestPan(f.W, f.H, f.world.s0, NW_CAMERA_ZOOM_EASY, f.insets)
     camApply(tx, ty, true)
   }
 
@@ -1142,20 +1151,26 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
     let frame = 0
     const followCue = () => {
       const point = camCuePlateRef.current
-      if (point && !camPanning.current && !camFollowPaused()) {
+      if (
+        point &&
+        !camPanning.current &&
+        !camFollowPaused() &&
+        camUserZRef.current > NW_CAMERA_ZOOM_EASY + 1e-3
+      ) {
         const f = camFrame()
         if (f) {
           const view = {
             W: f.W,
             H: f.H,
             s0: f.world.s0,
-            z: camZ,
+            z: camUserZRef.current,
             tx: camPanRef.current[0],
             ty: camPanRef.current[1],
           }
           if (camMarkerShare(point, NW_CUE_FACE_R, view, f.insets) + 1e-6 < NW_CUE_MIN_SHARE) {
-            const [tx, ty] = focusPan(point, f.W, f.H, f.world.s0, camZ, f.insets)
-            camApply(tx, ty, true)
+            const [tx, ty] = focusPan(point, f.W, f.H, f.world.s0, camUserZRef.current, f.insets)
+            const [cx, cy] = camPanRef.current
+            camApply(cx + (tx - cx) * NW_CAM_FOLLOW_EASE, cy + (ty - cy) * NW_CAM_FOLLOW_EASE, false)
           }
         }
       }
@@ -1163,7 +1178,120 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
     }
     frame = window.requestAnimationFrame(followCue)
     return () => window.cancelAnimationFrame(frame)
-  }, [camOn, phase, won, mapId, boardBox.w, boardBox.h, camZ])
+  }, [camOn, phase, won, mapId, boardBox.w, boardBox.h, camUserZ])
+
+  useEffect(() => {
+    if (!camOn) return
+    let frame = 0
+    const easeZoomHome = () => {
+      const idle = performance.now() - camLastTouchAt.current >= NW_CAM_TOUCH_HOLD_MS
+      if (idle && camPointerDown.current < 1 && camUserZRef.current > NW_CAMERA_ZOOM_EASY + 1e-4) {
+        const next = nwCamUserZoom(
+          camUserZRef.current + (NW_CAMERA_ZOOM_EASY - camUserZRef.current) * 0.12,
+          mapId,
+        )
+        if (Math.abs(next - camUserZRef.current) > 1e-4) {
+          camUserZRef.current = next
+          setCamUserZ(next)
+        }
+      }
+      if (idle && camPointerDown.current < 1 && camUserZRef.current <= NW_CAMERA_ZOOM_EASY + 1e-3) {
+        const f = camFrame()
+        if (f) {
+          const [rx, ry] = camRestPan(f.W, f.H, f.world.s0, NW_CAMERA_ZOOM_EASY, f.insets)
+          const [cx, cy] = camPanRef.current
+          if (Math.hypot(rx - cx, ry - cy) > 0.6) {
+            camApply(cx + (rx - cx) * 0.12, cy + (ry - cy) * 0.12, false)
+          }
+        }
+      }
+      frame = window.requestAnimationFrame(easeZoomHome)
+    }
+    frame = window.requestAnimationFrame(easeZoomHome)
+    return () => window.cancelAnimationFrame(frame)
+  }, [camOn, mapId, boardBox.w, boardBox.h])
+
+  useEffect(() => {
+    if (!camOn || phase !== 'plant') return
+    if (camUserZRef.current <= NW_CAMERA_ZOOM_EASY + 1e-3) return
+    camUserZRef.current = NW_CAMERA_ZOOM_EASY
+    setCamUserZ(NW_CAMERA_ZOOM_EASY)
+    const f = camFrame()
+    if (f) {
+      const [tx, ty] = camRestPan(f.W, f.H, f.world.s0, NW_CAMERA_ZOOM_EASY, f.insets)
+      camApply(tx, ty, true)
+    }
+  }, [camOn, phase, mapId, boardBox.w, boardBox.h, waveIndex])
+
+  useEffect(() => {
+    const node = camRef.current
+    if (!camOn || !node) return
+    const pinchDist = () => {
+      const pts = [...camPointersRef.current.values()]
+      if (pts.length < 2) return 0
+      return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
+    }
+    const onPinchDown = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return
+      camPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (camPointersRef.current.size === 2) {
+        stampCamTouch()
+        camPinchRef.current = { dist: pinchDist(), z: camUserZRef.current }
+      }
+    }
+    const onPinchMove = (event: PointerEvent) => {
+      const prev = camPointersRef.current.get(event.pointerId)
+      if (!prev) return
+      camPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      const start = camPinchRef.current
+      if (!start || camPointersRef.current.size < 2) return
+      const dist = pinchDist()
+      if (!(dist > 1 && start.dist > 1)) return
+      stampCamTouch()
+      const next = nwCamUserZoom((start.z * dist) / start.dist, mapId)
+      camUserZRef.current = next
+      setCamUserZ(next)
+    }
+    const onPinchUp = (event: PointerEvent) => {
+      camPointersRef.current.delete(event.pointerId)
+      if (camPointersRef.current.size < 2) camPinchRef.current = null
+    }
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return
+      event.preventDefault()
+      stampCamTouch()
+      const factor = Math.exp(-event.deltaY * 0.002)
+      const next = nwCamUserZoom(camUserZRef.current * factor, mapId)
+      camUserZRef.current = next
+      setCamUserZ(next)
+    }
+    node.addEventListener('pointerdown', onPinchDown)
+    node.addEventListener('pointermove', onPinchMove)
+    node.addEventListener('pointerup', onPinchUp)
+    node.addEventListener('pointercancel', onPinchUp)
+    node.addEventListener('wheel', onWheel, { passive: false })
+    return () => {
+      node.removeEventListener('pointerdown', onPinchDown)
+      node.removeEventListener('pointermove', onPinchMove)
+      node.removeEventListener('pointerup', onPinchUp)
+      node.removeEventListener('pointercancel', onPinchUp)
+      node.removeEventListener('wheel', onWheel)
+    }
+  }, [camOn, mapId])
+
+  useEffect(() => {
+    if (!nightPlaytest || !camOn) return
+    const onPlaytestZoom = (event: Event) => {
+      const detail = (event as CustomEvent<{ z?: number }>).detail
+      if (typeof detail?.z !== 'number') return
+      stampCamTouch()
+      const next = nwCamUserZoom(detail.z, mapId)
+      camUserZRef.current = next
+      setCamUserZ(next)
+    }
+    window.addEventListener('silver-city-nw-cam-user', onPlaytestZoom)
+    return () => window.removeEventListener('silver-city-nw-cam-user', onPlaytestZoom)
+  }, [nightPlaytest, camOn, mapId])
 
   const CAM_CHROME = '.nw-hud,.nw-rail,.nw-docks,.nw-balloon-slot,.nw-map-overlay,.defend-tower-card,.nw-cam-recenter,.nw-seat-arrow,.nw-pace'
 

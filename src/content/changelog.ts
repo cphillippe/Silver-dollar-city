@@ -28,6 +28,12 @@ export function playerVisibleChangeTitle(title: string): string | null {
 
 export const CHANGELOG: ChangeNote[] = [
   {
+    version: '1.4.602',
+    title: 'Behind the scenes: Easy NW camera stays zoomed out',
+    when: '2026-11-30',
+    items: ['Nothing changes for players yet.', 'Refs #1020.'],
+  },
+  {
     version: '1.4.600',
     title: 'Night Watch: unlock toast clear row',
     when: '2026-11-24',

@@ -21,6 +21,11 @@ import { lineTakeaway } from '../src/lib/successBeat.ts'
 import { SOURCE_DIG_AGAIN } from '../src/lib/sourceDig.ts'
 import { GEM_SIGHT_CUE } from '../src/lib/gemJar.ts'
 import { buildGemPuzzle } from '../src/lib/gemSearch.ts'
+import {
+  NW_CAMERA_ZOOM_EASY,
+  NW_CAM_FOLLOW_MAX_STEP_PX,
+  NW_CAM_ZOOM_RETURN_MS,
+} from '../src/components/nwCamera.ts'
 
 const SAVE = {
   kind: SAVE_KIND,
@@ -10504,6 +10509,110 @@ async function sampleUnlockToastOverlap(page, bannerClipMut = false) {
   }, bannerClipMut)
 }
 
+const NW_EASY_CAM_SEARCH = '?playtest=1&nwSeed=2&nwMap=a2&nwRound=3&nwLamps=4&nwCam=1&nwDebug=1'
+const NW_EASY_CAM_SIZES = [
+  [375, 667],
+  [390, 844],
+  [412, 915],
+]
+
+async function nwCamTransform(page) {
+  return page.evaluate(() => {
+    const pan = document.querySelector('.nw-pan')
+    const zoom = document.querySelector('.nw-zoom')
+    if (!pan || !zoom) return null
+    const pm = new DOMMatrix(getComputedStyle(pan).transform)
+    const zm = new DOMMatrix(getComputedStyle(zoom).transform)
+    return { tx: pm.m41, ty: pm.m42, z: zm.a }
+  })
+}
+
+/** 1.4.602 (#1020): Easy phone camera rests zoomed out, follow eases, pinch returns home. */
+async function checkNwEasyCamZoomOut(browser, port, errors) {
+  const seen = new Set()
+  const fail = (line) => {
+    if (seen.has(line)) return
+    seen.add(line)
+    console.log(line)
+    errors.push(line)
+  }
+  for (const [width, height] of NW_EASY_CAM_SIZES) {
+    const size = `${width}x${height}`
+    const { context, page } = await openMap(browser, port, width, height, 'a2', {
+      motion: true,
+      search: NW_EASY_CAM_SEARCH,
+    })
+    page.on('pageerror', (error) => errors.push(`${size} ${error}`))
+    try {
+      await page.locator('.nw-cam[data-nw-cam="on"]').waitFor({ timeout: 12_000 })
+      const plantRest = await nwCamTransform(page)
+      if (!plantRest) fail(`checkNwEasyCamZoomOut fail ${size} cam=missing`)
+      else if (Math.abs(plantRest.z - NW_CAMERA_ZOOM_EASY) > 1e-3) {
+        fail(`checkNwEasyCamZoomOut fail ${size} restScale=${plantRest.z.toFixed(4)} want=${NW_CAMERA_ZOOM_EASY}`)
+      }
+      await page.locator('.defend-go').click()
+      await page.locator('.defend-page.is-easy-tap').waitFor()
+      await page.getByRole('button', { name: 'Resume walkers' }).click()
+      await page.waitForFunction(() => document.querySelectorAll('.defend-walker-tap').length >= 1, null, {
+        timeout: 35_000,
+      })
+      let maxStepPx = 0
+      let prev = plantRest
+      let gold = 0
+      for (let frame = 0; frame < 72; frame += 1) {
+        const snap = await nwCamTransform(page)
+        if (!snap) {
+          fail(`checkNwEasyCamZoomOut fail ${size} wave frame=${frame} cam=missing`)
+          break
+        }
+        if (Math.abs(snap.z - NW_CAMERA_ZOOM_EASY) > 1e-3) {
+          fail(`checkNwEasyCamZoomOut fail ${size} waveScale=${snap.z.toFixed(4)} frame=${frame}`)
+          break
+        }
+        if (prev) maxStepPx = Math.max(maxStepPx, Math.hypot(snap.tx - prev.tx, snap.ty - prev.ty))
+        prev = snap
+        await page.waitForTimeout(45)
+      }
+      if (maxStepPx > NW_CAM_FOLLOW_MAX_STEP_PX) {
+        fail(`checkNwEasyCamZoomOut fail ${size} maxStepPx=${maxStepPx.toFixed(2)} cap=${NW_CAM_FOLLOW_MAX_STEP_PX}`)
+      } else {
+        gold += 1
+        console.log(
+          `checkNwEasyCamZoomOut ok ${size} frames=72 maxStepPx=${maxStepPx.toFixed(2)} restScale=${NW_CAMERA_ZOOM_EASY} gold=${gold}`,
+        )
+      }
+      await page.getByRole('button', { name: 'Pause walkers' }).click()
+      await page.evaluate(() => {
+        window.dispatchEvent(new CustomEvent('silver-city-nw-cam-user', { detail: { z: 1.35 } }))
+      })
+      await page.waitForTimeout(150)
+      const zoomed = await nwCamTransform(page)
+      if (!zoomed || zoomed.z < 1.2) {
+        fail(`checkNwEasyCamZoomOut fail ${size} simulatedZoom=${zoomed?.z ?? 'null'}`)
+      }
+      const t0 = Date.now()
+      let returned = false
+      while (Date.now() - t0 < NW_CAM_ZOOM_RETURN_MS + 1500) {
+        const snap = await nwCamTransform(page)
+        if (snap && Math.abs(snap.z - NW_CAMERA_ZOOM_EASY) < 1e-2) {
+          returned = true
+          break
+        }
+        await page.waitForTimeout(60)
+      }
+      const returnMs = Date.now() - t0
+      if (!returned) fail(`checkNwEasyCamZoomOut fail ${size} zoomReturnMs=${returnMs} cap=${NW_CAM_ZOOM_RETURN_MS + 1500}`)
+      else {
+        gold += 1
+        console.log(`checkNwEasyCamZoomOut ok ${size} zoomReturnMs=${returnMs} gold=${gold}`)
+      }
+      assert.equal(gold, 2, `checkNwEasyCamZoomOut gold ${size} count=${gold}`)
+    } finally {
+      await context.close()
+    }
+  }
+}
+
 async function checkNwUnlockToastBanner(browser, port, errors) {
   const onlySize = process.env.NW_UNLOCK_TOAST_SIZE
   const onlyRound = process.env.NW_UNLOCK_TOAST_ROUND
@@ -12460,6 +12569,11 @@ export async function checkPhoneFixes() {
       assert.equal(errors.join('\n'), '', 'nw love chip nights stay free of console errors')
       return
     }
+    if (process.env.NW_EASY_CAM_ONLY === '1') {
+      await checkNwEasyCamZoomOut(browser, port, errors)
+      assert.equal(errors.join('\n'), '', 'nw easy cam zoom nights stay free of console errors')
+      return
+    }
     if (process.env.NW_UNLOCK_TOAST_ONLY === '1') {
       await checkNwUnlockToastBanner(browser, port, errors)
       assert.equal(errors.join('\n'), '', 'nw unlock toast banner nights stay free of console errors')
@@ -12496,6 +12610,7 @@ export async function checkPhoneFixes() {
     await checkGemSightCue(browser, port, errors)
     await checkNwSpendOnScreen(browser, port, errors)
     await checkNwLoveChip(browser, port, errors)
+    await checkNwEasyCamZoomOut(browser, port, errors)
     await checkNwUnlockToastBanner(browser, port, errors)
     if (process.env.NW_MAP_NOTE_ONLY !== '1') {
     for (const [width, height] of WIDTHS) {
@@ -12673,7 +12788,7 @@ export async function checkPhoneFixes() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   await checkPhoneFixes()
-  const scoped = ['NW_LEAK_ONLY', 'NW_GLYPH_ONLY', 'NW_MAP_NOTE_ONLY', 'NW_LABEL_ONLY', 'NW_COMPACT_ONLY', 'GEM_HINT_ONLY', 'NW_TABLET_BEGIN_ONLY', 'NW_OFFTOP_ONLY', 'NW_DOCK_GOLD_ONLY', 'EASY_ONE_GOLD_ONLY', 'NW_TYPE_LABEL_ONLY', 'NW_MAP05_RING_ONLY', 'NW_PLANT_IGNITE_ONLY', 'NW_ROUND_CHEER_ONLY', 'NW_WAVE_SURVIVED_ONLY', 'NW_PLANT_NO_CARD_ONLY', 'NW_LAMP_MOVE_ONLY', 'NW_CANDLE_NAME_ONLY', 'NW_PLANT_RING_ONCE_ONLY', 'GEM_SIGHT_CUE_ONLY', 'NW_SPEND_ON_SCREEN_ONLY', 'NW_LOVE_CHIP_ONLY', 'NW_UNLOCK_TOAST_ONLY'].some((name) => process.env[name] === '1')
+  const scoped = ['NW_LEAK_ONLY', 'NW_GLYPH_ONLY', 'NW_MAP_NOTE_ONLY', 'NW_LABEL_ONLY', 'NW_COMPACT_ONLY', 'GEM_HINT_ONLY', 'NW_TABLET_BEGIN_ONLY', 'NW_OFFTOP_ONLY', 'NW_DOCK_GOLD_ONLY', 'EASY_ONE_GOLD_ONLY', 'NW_TYPE_LABEL_ONLY', 'NW_MAP05_RING_ONLY', 'NW_PLANT_IGNITE_ONLY', 'NW_ROUND_CHEER_ONLY', 'NW_WAVE_SURVIVED_ONLY', 'NW_PLANT_NO_CARD_ONLY', 'NW_LAMP_MOVE_ONLY', 'NW_CANDLE_NAME_ONLY', 'NW_PLANT_RING_ONCE_ONLY', 'GEM_SIGHT_CUE_ONLY', 'NW_SPEND_ON_SCREEN_ONLY', 'NW_LOVE_CHIP_ONLY', 'NW_EASY_CAM_ONLY', 'NW_UNLOCK_TOAST_ONLY'].some((name) => process.env[name] === '1')
   if (!scoped) {
     // 1.4.567 (#843): the City scans job runs this file, so the Lock In check rides along. A miss fails the job.
     await import('./check-lockin-843.mjs')

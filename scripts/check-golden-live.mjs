@@ -18,7 +18,16 @@ import { localDateKey } from '../src/lib/dates.ts'
 import { SAVE_KIND } from '../src/lib/save.ts'
 import { SAVE_SCHEMA_VERSION, STORAGE_KEY } from '../src/config/app.ts'
 import { EASY_OPEN_DAY_KEY } from '../src/content/goldenPath.ts'
-import { camClamp, camFrameInsets, camToPlate, focusPan, NW_CAMERA_FOCUS, NW_CAMERA_ZOOM } from '../src/components/nwCamera.ts'
+import {
+  camClamp,
+  camFrameInsets,
+  camRestPan,
+  camToPlate,
+  focusPan,
+  NW_CAMERA_FOCUS,
+  NW_CAMERA_ZOOM,
+  NW_CAMERA_ZOOM_EASY,
+} from '../src/components/nwCamera.ts'
 import { boardFillBox } from '../src/nightWatch/map/phoneFill.ts'
 import { proveMazeDragAcceptance } from './check-maze-drag-live.mjs'
 
@@ -3250,13 +3259,13 @@ async function proveNwPlant(browser, origin, size, slug, errorsOut) {
   try {
     const v = await nwView(page)
     assert.equal(v.on, 'on', `nwPan on: ${where} camera is on`)
-    nwNear(v.z, NW_CAMERA_ZOOM[id], 1e-6, `${where} zoom`)
-    assert.ok(Math.abs(v.world.w - 798 * nwK(v).s0 * NW_CAMERA_ZOOM[id]) < 0.5, `${where} world width ${v.world.w}`)
+    nwNear(v.z, NW_CAMERA_ZOOM_EASY, 1e-6, `${where} zoom`)
+    assert.ok(Math.abs(v.world.w - 798 * nwK(v).s0 * NW_CAMERA_ZOOM_EASY) < 0.5, `${where} world width ${v.world.w}`)
     const drawn = await page.evaluate(() => document.querySelector('.nw-zoom').offsetWidth)
     assert.ok(Math.abs(drawn - 798 * nwK(v).s0) < 1, `${where} the board draws ${drawn} wide`)
-    const open = focusPan(NW_CAMERA_FOCUS[id], v.W, v.H, nwK(v).s0, v.z, camFrameInsets(v.frame.top))
-    nwNear(v.tx, open[0], 1, `${where} opens on the focus (x)`)
-    nwNear(v.ty, open[1], 1, `${where} opens on the focus (y)`)
+    const open = camRestPan(v.W, v.H, nwK(v).s0, v.z, camFrameInsets(v.frame.top))
+    nwNear(v.tx, open[0], 1, `${where} opens on the rest pan (x)`)
+    nwNear(v.ty, open[1], 1, `${where} opens on the rest pan (y)`)
 
     const rc = await nwRect(page, '.nw-cam-recenter')
     assert.ok(rc, `${where} Recenter shows`)
