@@ -313,7 +313,7 @@ export function DefendNightActorsSvg({
   waveBannerCueHoldPlate?: {
     x: number
     y: number
-    gait?: string
+    gait?: Raider['gait']
     boss?: boolean
     turned?: string | boolean
   } | null

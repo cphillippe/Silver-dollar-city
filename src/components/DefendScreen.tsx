@@ -961,7 +961,7 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
   const lastWaveCueSnapRef = useRef<{
     x: number
     y: number
-    gait?: string
+    gait?: Raider['gait']
     boss?: boolean
     turned?: string | boolean
   } | null>(null)

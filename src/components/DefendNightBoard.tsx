@@ -4,7 +4,15 @@ import type { CityPlotId } from '../lib/city'
 import { clampGhostHintLeft, clientToMap, lampRoadNote, ROAD_COVER_WORD } from '../lib/lampPlace'
 import { CLEAR_BAR_RESERVE } from '../lib/towerCardPlace'
 import { EASY_CROWN_HIT_R, EASY_FACE_HIT_R, PATH_WALKER_FACE_DY, WATCH_ABILITY_LABEL, easyFaceGlows } from '../lib/defend'
-import { boardFill, boardFillPoint, boardPoint as mapBoardPoint, boardView, lampIconBox, nightTowers } from '../nightWatch'
+import {
+  boardFill,
+  boardFillPoint,
+  boardPoint as mapBoardPoint,
+  boardView,
+  lampIconBox,
+  nightTowers,
+  type NightRaider as Raider,
+} from '../nightWatch'
 import type { DefendNightSkyProps } from './DefendNightSky'
 import { DefendNightSky } from './DefendNightSky'
 import { DefendTowerCard, holdTypeLabelBoxes, lampPlotTitle, type TowerCardPoint } from './DefendTowerCard'
@@ -58,7 +66,7 @@ export type DefendNightBoardProps = Omit<DefendNightSkyProps, 'children'> &
     waveBannerCueHoldPlate?: {
       x: number
       y: number
-      gait?: string
+      gait?: Raider['gait']
       boss?: boolean
       turned?: string | boolean
     } | null
