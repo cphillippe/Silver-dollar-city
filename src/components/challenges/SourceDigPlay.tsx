@@ -18,6 +18,7 @@ import {
 } from '../../lib/sourceDig'
 import { GEM_BURST, playGemPop, prefersReducedMotion } from '../../lib/juice'
 import { MatchTakeaway } from '../HeldTriad'
+import { EasyWinPraise } from './EasyWinPraise'
 import { WinBurst } from './WinBurst'
 
 interface SourceDigPlayProps {
@@ -317,6 +318,7 @@ export function SourceDigPlay({
         aria-label="Ancient source dig — scrub dirt off each tablet"
       >
         <WinBurst play={winStamp} stamp={SOURCE_DIG_WIN} />
+        {easy ? <EasyWinPraise play={winStamp} /> : null}
         {seats.map((tablet) => {
           const flipped = open.includes(tablet.id)
           const popping = popId === tablet.id

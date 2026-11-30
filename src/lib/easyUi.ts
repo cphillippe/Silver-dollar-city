@@ -133,3 +133,6 @@ export const EASY = {
   uses: 'Things you can use',
   resetWalk: 'Reset this Easy walk',
 } as const
+
+/** Rotating Easy win praise — one line swap when copy is approved (#1021). */
+export const WIN_PRAISE_EASY_LINES = ['Good job!', 'Great work!', 'You did it!'] as const

@@ -9,6 +9,7 @@ import { MatchScene } from '../MatchScene'
 import { burstStyle } from '../../lib/juice'
 import { PuzzleHint } from './PuzzleHint'
 import { PuzzleLead } from './PuzzleLead'
+import { EasyWinPraise } from './EasyWinPraise'
 import { WinBurst } from './WinBurst'
 
 interface MatchPlayProps {
@@ -190,6 +191,7 @@ export function MatchPlay({ challenge, onMiss, onSolved, onPeek }: MatchPlayProp
       style={{ ['--match-rows' as string]: guided ? 2 : left.length }}
     >
       <WinBurst play={status === 'ok'} stamp={easy ? EASY.matchWin : 'Locked!'} />
+      {easy ? <EasyWinPraise play={status === 'ok'} /> : null}
       <PuzzleLead challenge={challenge} />
       {easy ? (
         showEasyPuzzleHint ? (

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import cityMapBg from '../../assets/city/city-map-bg.webp'
 import { Avatar } from '../../components/Avatar'
 import { StoryPanelArt } from '../../components/StoryPanelArt'
+import { EasyWinPraise } from '../../components/challenges/EasyWinPraise'
 import { WinBurst } from '../../components/challenges/WinBurst'
 import { pillarFor } from '../../content'
 import { CAST } from '../../content/story'
@@ -411,6 +412,7 @@ export function QuickReview({
         </div>
       ) : null}
       <WinBurst play={winBurst} stamp="" />
+      <EasyWinPraise play={winBurst} />
 
       {format === 'B' && phase === 'think' ? (
         <>

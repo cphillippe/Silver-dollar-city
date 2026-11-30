@@ -28,6 +28,12 @@ export function playerVisibleChangeTitle(title: string): string | null {
 
 export const CHANGELOG: ChangeNote[] = [
   {
+    version: '1.4.603',
+    title: 'Win praise',
+    when: '2026-11-30',
+    items: ['Win any Easy game and you get a cheer.', 'Refs #1021.'],
+  },
+  {
     version: '1.4.600',
     title: 'Night Watch: unlock toast clear row',
     when: '2026-11-24',

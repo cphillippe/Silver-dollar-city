@@ -280,6 +280,7 @@ import {
 import { insightScore, useProgress } from '../store/progress'
 import type { View } from '../types'
 import { TownReturn } from './TownReturn'
+import { EasyWinPraise } from './challenges/EasyWinPraise'
 import { WinBurst } from './challenges/WinBurst'
 import { DefendAbilityBar, type LampDragPhase } from './DefendAbilityBar'
 import { DefendNightBoard } from './DefendNightBoard'
@@ -5015,6 +5016,7 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
         </>
       )}
       <WinBurst play={won && !juiceDone} stamp="Night held!" />
+      {easy ? <EasyWinPraise play={won && !juiceDone} /> : null}
     </main>
   )
 }

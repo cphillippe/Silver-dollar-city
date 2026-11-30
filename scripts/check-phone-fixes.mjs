@@ -20,7 +20,9 @@ import { withPlaytest1 } from './dev-ui-playtest.mjs'
 import { lineTakeaway } from '../src/lib/successBeat.ts'
 import { SOURCE_DIG_AGAIN } from '../src/lib/sourceDig.ts'
 import { GEM_SIGHT_CUE } from '../src/lib/gemJar.ts'
-import { buildGemPuzzle } from '../src/lib/gemSearch.ts'
+import { buildGemPuzzle, gemWordsFor } from '../src/lib/gemSearch.ts'
+import { WIN_PRAISE_EASY_LINES } from '../src/lib/easyUi.ts'
+import { EASY_WIN_PRAISE_KEY } from '../src/lib/easyWinPraise.ts'
 
 const SAVE = {
   kind: SAVE_KIND,
@@ -9233,6 +9235,357 @@ async function openHardDigWin(page, lineId = DIG_WIN_LINE) {
   await scrubSourceDigWin(page)
 }
 
+function locateWord(letters, word) {
+  const size = letters.length
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      for (const [dr, dc] of [
+        [0, 1],
+        [1, 0],
+        [1, 1],
+        [0, -1],
+        [-1, 0],
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+      ]) {
+        const path = []
+        let ok = true
+        for (let i = 0; i < word.length; i += 1) {
+          const rr = r + dr * i
+          const cc = c + dc * i
+          if (rr < 0 || rr >= size || cc < 0 || cc >= size || letters[rr][cc] !== word[i]) {
+            ok = false
+            break
+          }
+          path.push({ r: rr, c: cc })
+        }
+        if (ok && path.length === word.length) return path
+      }
+    }
+  }
+  return null
+}
+
+async function readGemGrid(page) {
+  return page.evaluate(() => {
+    const size = 8
+    const grid = []
+    for (let r = 0; r < size; r += 1) {
+      const row = []
+      for (let c = 0; c < size; c += 1) {
+        const el = document.querySelector(`[data-gem-cell][data-r="${r}"][data-c="${c}"] .gem-letter`)
+        row.push((el?.textContent ?? '').trim())
+      }
+      grid.push(row)
+    }
+    return grid
+  })
+}
+
+async function tapGemPath(page, path) {
+  for (const cell of path) {
+    const locator = page.locator(`[data-gem-cell][data-r="${cell.r}"][data-c="${cell.c}"]`)
+    const box = await locator.boundingBox()
+    assert.ok(box, 'gem cell box')
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await page.waitForTimeout(280)
+  }
+}
+
+async function solveGemSearchWin(page, lineId = 'ob-tuning') {
+  const words = gemWordsFor(lineId).map((w) => w.text)
+  for (const word of words) {
+    if (await page.locator('.play.is-gem-search.is-win').count()) return
+    const letters = await readGemGrid(page)
+    const path = locateWord(letters, word)
+    assert.ok(path, `locate ${word}`)
+    await tapGemPath(page, path)
+    await page.waitForTimeout(700)
+  }
+  await page.locator('.play.is-gem-search.is-win').waitFor({ timeout: 20000 })
+  await page.waitForTimeout(350)
+}
+
+async function openEasyGemWin(page, lineId = 'ob-tuning', seed = 0) {
+  await page.goto(withPlaytest1(`/?gemSeed=${seed}`))
+  await page.getByRole('main', { name: 'Home' }).waitFor({ timeout: 15000 }).catch(() => {})
+  if (await page.getByRole('button', { name: 'Start Easy' }).count()) {
+    await page.getByRole('button', { name: 'Start Easy' }).click()
+    await page.getByRole('main', { name: 'Home' }).waitFor()
+  }
+  await openEasyMatch(page, lineId, seed)
+  await solveGemSearchWin(page, lineId)
+}
+
+const EASY_WIN_PRAISE_SIZES = [
+  [375, 667],
+  [390, 844],
+]
+
+const EASY_WIN_PRAISE_ALLOWED = [...WIN_PRAISE_EASY_LINES]
+
+/** #1021 Easy win praise popup — one toast per win, no gold overlap, rotation across three lines. */
+async function checkEasyWinPraise(browser, port, errors) {
+  const failures = []
+  const fail = (line) => {
+    failures.push(line)
+    console.log(line)
+  }
+  const praiseLines = new Set(WIN_PRAISE_EASY_LINES)
+
+  const sampleWinPraise = async (page, tag, game) => {
+    return page.evaluate(
+      async ({ allowed, gameSel }) => {
+        const norm = (value) => String(value || '').replace(/\s+/g, ' ').trim()
+        const shown = (el) => {
+          if (!el) return false
+          const style = getComputedStyle(el)
+          if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false
+          const box = el.getBoundingClientRect()
+          return box.width > 1 && box.height > 1
+        }
+        const goldTone = (value) => {
+          const re = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?/g
+          let match
+          while ((match = re.exec(value || ''))) {
+            const r = Number(match[1])
+            const g = Number(match[2])
+            const b = Number(match[3])
+            const a = match[4] === undefined ? 1 : Number(match[4])
+            if (a >= 0.3 && r > 190 && g > 140 && b < 120 && r > b + 60 && g > b + 30) return true
+          }
+          return false
+        }
+        const area = (a, b) => {
+          const w = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+          const h = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+          return w * h
+        }
+        const boxOf = (el) => {
+          const rect = el.getBoundingClientRect()
+          return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }
+        }
+        const playRoot = document.querySelector(gameSel)
+        const goldRoot = document.querySelector('.challenge-page') || playRoot
+        let gold = 0
+        if (goldRoot) {
+          for (const node of goldRoot.querySelectorAll('button.btn, a.btn, button, a')) {
+            if (!shown(node)) continue
+            if (node.closest('.dig-board, .gem-board')) continue
+            const style = getComputedStyle(node)
+            const text = [...node.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim())
+            const border = ['Top', 'Right', 'Bottom', 'Left'].some(
+              (side) => style[`border${side}Width`] !== '0px' && goldTone(style[`border${side}Color`]),
+            )
+            const paintGold =
+              goldTone(style.backgroundImage) ||
+              goldTone(style.backgroundColor) ||
+              border ||
+              goldTone(style.boxShadow) ||
+              (text && goldTone(style.color))
+            if (node.classList.contains('primary') || node.classList.contains('gold') || paintGold) {
+              gold += 1
+            }
+          }
+        }
+        const frames = []
+        const deadline = performance.now() + 1600
+        let praiseEver = 0
+        while (performance.now() < deadline) {
+          const pops = [...document.querySelectorAll('[data-easy-win-praise="yes"]')].filter(shown)
+          praiseEver = Math.max(praiseEver, pops.length)
+          const body = pops[0]?.querySelector('.support-toast-body')
+          const text = norm(body?.textContent ?? pops[0]?.textContent ?? '')
+          let minFont = 0
+          let clipped = 0
+          const praiseBox = pops[0] ? boxOf(pops[0]) : null
+          if (body) {
+            const style = getComputedStyle(body)
+            minFont = Math.max(minFont, Number.parseFloat(style.fontSize) || 0)
+            if (
+              body.scrollWidth > body.clientWidth + 1 ||
+              body.scrollHeight > body.clientHeight + 1 ||
+              (praiseBox &&
+                (praiseBox.left < -1 ||
+                  praiseBox.top < -1 ||
+                  praiseBox.right > window.innerWidth + 1 ||
+                  praiseBox.bottom > window.innerHeight + 1))
+            ) {
+              clipped = 1
+            }
+          }
+          let overlap = 0
+          let smallTaps = 0
+          if (praiseBox) {
+            for (const btn of document.querySelectorAll('button, a, [role="button"]')) {
+              if (!shown(btn)) continue
+              const box = boxOf(btn)
+              overlap = Math.max(overlap, area(praiseBox, box))
+              if (area(praiseBox, box) > 0) {
+                const w = box.right - box.left
+                const h = box.bottom - box.top
+                if (w < 44 || h < 44) smallTaps += 1
+              }
+            }
+          }
+          frames.push({ count: pops.length, text, minFont, clipped, overlap, gold, smallTaps })
+          await new Promise((resolve) => requestAnimationFrame(() => resolve()))
+        }
+        const allowedSet = new Set(allowed)
+        const texts = frames.filter((f) => f.count > 0).map((f) => f.text)
+        const maxCount = Math.max(praiseEver, ...frames.map((f) => f.count), 0)
+        const worstOverlap = Math.max(...frames.map((f) => f.overlap), 0)
+        const worstSmall = Math.max(...frames.map((f) => f.smallTaps), 0)
+        const minFont = Math.min(...frames.filter((f) => f.count > 0).map((f) => f.minFont).filter((n) => n > 0), 999)
+        const clipped = frames.some((f) => f.count > 0 && f.clipped)
+        const goldOk = frames.every((f) => f.gold === 1)
+        const textOk = texts.length > 0 && texts.every((t) => allowedSet.has(t))
+        return { frames: frames.length, maxCount, worstOverlap, worstSmall, minFont, clipped, goldOk, textOk, text: texts[0] ?? '' }
+      },
+      { allowed: EASY_WIN_PRAISE_ALLOWED, gameSel: game },
+    )
+  }
+
+  for (const [width, height] of EASY_WIN_PRAISE_SIZES) {
+    const tag = `${width}x${height}`
+    const context = await browser.newContext({
+      baseURL: `http://127.0.0.1:${port}/`,
+      viewport: { width, height },
+      deviceScaleFactor: 1,
+      isMobile: true,
+      reducedMotion: 'reduce',
+    })
+    await context.addInitScript(
+      ({ key, save, praiseKey }) => {
+        localStorage.setItem(key, JSON.stringify(save))
+        localStorage.removeItem(praiseKey)
+      },
+      { key: STORAGE_KEY, save: SAVE, praiseKey: EASY_WIN_PRAISE_KEY },
+    )
+    const page = await context.newPage()
+    page.on('pageerror', (error) => errors.push(`easy-win-praise ${tag} ${error}`))
+    try {
+      await openEasyGemWin(page, 'ob-tuning', 0)
+    } catch (error) {
+      fail(`checkEasyWinPraise fail ${tag} gem open ${error}`)
+      await context.close()
+      continue
+    }
+    const gemRead = await sampleWinPraise(page, tag, '.play.is-gem-search.is-win')
+    if (gemRead.maxCount !== 1) fail(`checkEasyWinPraise fail ${tag} gem praiseCount=${gemRead.maxCount} want=1`)
+    if (!gemRead.textOk) fail(`checkEasyWinPraise fail ${tag} gem text=${JSON.stringify(gemRead.text)}`)
+    if (gemRead.minFont < 13) fail(`checkEasyWinPraise fail ${tag} gem font=${gemRead.minFont}`)
+    if (gemRead.clipped) fail(`checkEasyWinPraise fail ${tag} gem clipped`)
+    if (gemRead.worstOverlap > 0) fail(`checkEasyWinPraise fail ${tag} gem overlap=${gemRead.worstOverlap}`)
+    if (gemRead.worstSmall > 0) fail(`checkEasyWinPraise fail ${tag} gem smallTaps=${gemRead.worstSmall}`)
+    if (!gemRead.goldOk) fail(`checkEasyWinPraise fail ${tag} gem gold!=1`)
+    const gemGold = page.locator('.play.is-gem-search.is-win .cta-dock .btn').first()
+    if (await gemGold.count()) {
+      const box = await gemGold.boundingBox()
+      if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    }
+    if (!failures.length) {
+      console.log(
+        `checkEasyWinPraise ok ${tag} gem count=1 text=${JSON.stringify(gemRead.text)} font=${gemRead.minFont}px overlap=0 gold=1`,
+      )
+    }
+
+    await context.close()
+
+    const digContext = await browser.newContext({
+      baseURL: `http://127.0.0.1:${port}/`,
+      viewport: { width, height },
+      deviceScaleFactor: 1,
+      isMobile: true,
+      reducedMotion: 'reduce',
+    })
+    await digContext.addInitScript(
+      ({ key, save, praiseKey }) => {
+        localStorage.setItem(key, JSON.stringify(save))
+        localStorage.removeItem(praiseKey)
+      },
+      { key: STORAGE_KEY, save: SAVE, praiseKey: EASY_WIN_PRAISE_KEY },
+    )
+    const digPage = await digContext.newPage()
+    digPage.on('pageerror', (error) => errors.push(`easy-win-praise dig ${tag} ${error}`))
+    try {
+      await openEasyDigWin(digPage)
+    } catch (error) {
+      fail(`checkEasyWinPraise fail ${tag} dig open ${error}`)
+      await digContext.close()
+      continue
+    }
+    const digRead = await sampleWinPraise(digPage, tag, '.play.is-source-dig.is-win')
+    if (digRead.maxCount !== 1) fail(`checkEasyWinPraise fail ${tag} dig praiseCount=${digRead.maxCount}`)
+    if (!digRead.textOk) fail(`checkEasyWinPraise fail ${tag} dig text=${JSON.stringify(digRead.text)}`)
+    if (digRead.minFont < 13) fail(`checkEasyWinPraise fail ${tag} dig font=${digRead.minFont}`)
+    if (digRead.clipped) fail(`checkEasyWinPraise fail ${tag} dig clipped`)
+    if (digRead.worstOverlap > 0) fail(`checkEasyWinPraise fail ${tag} dig overlap=${digRead.worstOverlap}`)
+    if (!digRead.goldOk) fail(`checkEasyWinPraise fail ${tag} dig gold!=1`)
+    if (!failures.some((f) => f.includes(tag))) {
+      console.log(
+        `checkEasyWinPraise ok ${tag} dig count=1 text=${JSON.stringify(digRead.text)} font=${digRead.minFont}px overlap=0 gold=1`,
+      )
+    }
+    await digContext.close()
+  }
+
+  {
+    const rotContext = await browser.newContext({
+      baseURL: `http://127.0.0.1:${port}/`,
+      viewport: { width: 375, height: 667 },
+      deviceScaleFactor: 1,
+      isMobile: true,
+      reducedMotion: 'reduce',
+    })
+    await rotContext.addInitScript(
+      ({ key, save, praiseKey }) => {
+        localStorage.setItem(key, JSON.stringify(save))
+        localStorage.removeItem(praiseKey)
+      },
+      { key: STORAGE_KEY, save: SAVE, praiseKey: EASY_WIN_PRAISE_KEY },
+    )
+    const rotPage = await rotContext.newPage()
+    const seen = []
+    for (let round = 0; round < 3; round += 1) {
+      if (round === 0) {
+        await openEasyGemWin(rotPage, 'ob-tuning', 0)
+      } else {
+        const again = rotPage.locator('[data-match-again]').first()
+        if (!(await again.count())) {
+          fail('checkEasyWinPraise fail 375x667 rot missing more-match')
+          break
+        }
+        await again.click()
+        await rotPage.waitForTimeout(500)
+        await solveGemSearchWin(rotPage, 'ob-tuning')
+      }
+      const text = await rotPage.evaluate(() => {
+        const el = document.querySelector('[data-easy-win-praise="yes"] .support-toast-body')
+        return (el?.textContent ?? '').replace(/\s+/g, ' ').trim()
+      })
+      if (!praiseLines.has(text)) {
+        fail(`checkEasyWinPraise fail 375x667 rot${round} text=${JSON.stringify(text)}`)
+        break
+      }
+      if (seen.length && seen[seen.length - 1] === text) {
+        fail(`checkEasyWinPraise fail 375x667 rot${round} backToBack=${JSON.stringify(text)}`)
+        break
+      }
+      seen.push(text)
+    }
+    if (seen.length === 3 && new Set(seen).size !== 3) {
+      fail(`checkEasyWinPraise fail 375x667 rot missing lines=${JSON.stringify(seen)}`)
+    } else if (seen.length === 3) {
+      console.log(`checkEasyWinPraise ok 375x667 rot lines=${seen.join(' | ')}`)
+    }
+    await rotContext.close()
+  }
+
+  for (const line of failures) errors.push(line)
+}
+
 async function checkDigWinReadable(browser, port, errors) {
   const only = process.env.DIG_WIN_READABLE_ONLY === '1' ? null : process.env.DIG_WIN_READABLE_SIZE
   const problems = []
@@ -12470,6 +12823,11 @@ export async function checkPhoneFixes() {
       assert.equal(errors.join('\n'), '', 'dig win readable nights stay free of console errors')
       return
     }
+    if (process.env.EASY_WIN_PRAISE_ONLY === '1') {
+      await checkEasyWinPraise(browser, port, errors)
+      assert.equal(errors.join('\n'), '', 'easy win praise nights stay free of console errors')
+      return
+    }
     if (process.env.NW_GLYPH_ONLY === '1' || process.env.NW_LABEL_ONLY === '1') {
       await checkLampGlyph(browser, port, errors)
       assert.equal(errors.join('\n'), '', '1.4.566 glyph nights stay free of console errors')
@@ -12493,6 +12851,7 @@ export async function checkPhoneFixes() {
     await checkNwPlantRingOnce(browser, port, errors)
     await checkNwStripWords(browser, port, errors)
     await checkDigWinReadable(browser, port, errors)
+    await checkEasyWinPraise(browser, port, errors)
     await checkGemSightCue(browser, port, errors)
     await checkNwSpendOnScreen(browser, port, errors)
     await checkNwLoveChip(browser, port, errors)
@@ -12673,7 +13032,7 @@ export async function checkPhoneFixes() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   await checkPhoneFixes()
-  const scoped = ['NW_LEAK_ONLY', 'NW_GLYPH_ONLY', 'NW_MAP_NOTE_ONLY', 'NW_LABEL_ONLY', 'NW_COMPACT_ONLY', 'GEM_HINT_ONLY', 'NW_TABLET_BEGIN_ONLY', 'NW_OFFTOP_ONLY', 'NW_DOCK_GOLD_ONLY', 'EASY_ONE_GOLD_ONLY', 'NW_TYPE_LABEL_ONLY', 'NW_MAP05_RING_ONLY', 'NW_PLANT_IGNITE_ONLY', 'NW_ROUND_CHEER_ONLY', 'NW_WAVE_SURVIVED_ONLY', 'NW_PLANT_NO_CARD_ONLY', 'NW_LAMP_MOVE_ONLY', 'NW_CANDLE_NAME_ONLY', 'NW_PLANT_RING_ONCE_ONLY', 'GEM_SIGHT_CUE_ONLY', 'NW_SPEND_ON_SCREEN_ONLY', 'NW_LOVE_CHIP_ONLY', 'NW_UNLOCK_TOAST_ONLY'].some((name) => process.env[name] === '1')
+  const scoped = ['NW_LEAK_ONLY', 'NW_GLYPH_ONLY', 'NW_MAP_NOTE_ONLY', 'NW_LABEL_ONLY', 'NW_COMPACT_ONLY', 'GEM_HINT_ONLY', 'NW_TABLET_BEGIN_ONLY', 'NW_OFFTOP_ONLY', 'NW_DOCK_GOLD_ONLY', 'EASY_ONE_GOLD_ONLY', 'NW_TYPE_LABEL_ONLY', 'NW_MAP05_RING_ONLY', 'NW_PLANT_IGNITE_ONLY', 'NW_ROUND_CHEER_ONLY', 'NW_WAVE_SURVIVED_ONLY', 'NW_PLANT_NO_CARD_ONLY', 'NW_LAMP_MOVE_ONLY', 'NW_CANDLE_NAME_ONLY', 'NW_PLANT_RING_ONCE_ONLY', 'GEM_SIGHT_CUE_ONLY', 'NW_SPEND_ON_SCREEN_ONLY', 'NW_LOVE_CHIP_ONLY', 'NW_UNLOCK_TOAST_ONLY', 'EASY_WIN_PRAISE_ONLY', 'DIG_WIN_READABLE_ONLY'].some((name) => process.env[name] === '1')
   if (!scoped) {
     // 1.4.567 (#843): the City scans job runs this file, so the Lock In check rides along. A miss fails the job.
     await import('./check-lockin-843.mjs')

@@ -13,6 +13,7 @@ import { easyLead } from '../../lib/words'
 import { PuzzleHint } from './PuzzleHint'
 import { PuzzleLead } from './PuzzleLead'
 import { ResultPanel } from './ResultPanel'
+import { EasyWinPraise } from './EasyWinPraise'
 import { WinBurst } from './WinBurst'
 
 interface SortPlayProps {
@@ -162,6 +163,7 @@ export function SortPlay({ challenge, onMiss, onSolved, onPeek }: SortPlayProps)
       className={`play ${easy ? 'is-easy-sort' : ''} ${shake ? 'is-shake' : ''} ${status === 'ok' ? 'is-win' : ''} ${ready ? 'is-ready' : ''}`}
     >
       <WinBurst play={status === 'ok'} />
+      {easy && status === 'ok' ? <EasyWinPraise play /> : null}
       <PuzzleLead challenge={challenge} />
       {easy ? (
         showEasyPuzzleHint ? (

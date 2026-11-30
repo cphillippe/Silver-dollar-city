@@ -34,6 +34,7 @@ import { matchChipsFor, matchChipRoleLabel } from '../../lib/gemSearch'
 import { lociStampFor } from '../../lib/lociStamp'
 import { LociStamp } from '../LociStamp'
 import { StoryStrip } from '../StoryStrip'
+import { EasyWinPraise } from './EasyWinPraise'
 import { WinBurst } from './WinBurst'
 import { GemJarCard, JAR_CARD_H } from './GemJarCard'
 
@@ -1066,6 +1067,7 @@ export function GemSearchPlay({ lineId, beats, onMiss, onClear, onEasyStop }: Ge
       {status === 'ok' ? (
         <>
           <WinBurst play={winStamp} stamp={EASY.matchWin} />
+          <EasyWinPraise play={winStamp} />
           <MatchTakeaway lineId={lineId} title={sameFace ? lociStamp.ideaShort : clearBeat.title} />
           <div className="cta-dock">
             <button

@@ -12,6 +12,7 @@ import {
   whyBlastExtras,
 } from '../../lib/whyBlast'
 import { MatchTakeaway } from '../HeldTriad'
+import { EasyWinPraise } from './EasyWinPraise'
 import { WinBurst } from './WinBurst'
 
 interface WhyBlastPlayProps {
@@ -185,6 +186,7 @@ export function WhyBlastPlay({ id, claim, reason, source, packMisses, onDone }: 
       className={`why-blast ${shake ? 'is-shake' : ''} ${locked ? 'is-yes is-win' : ''} ${missFlash ? 'is-miss' : ''} ${missTeach ? 'is-miss-teach' : ''} ${retryJuice ? 'is-retry-juice' : ''}`}
     >
       <WinBurst play={locked} stamp={HOLD_LOCKED_STAMP} />
+      <EasyWinPraise play={locked} />
       <div className="why-blast-hud">
         {/* Easy Clear 1.4.139: miss teach sheet already prints .why-miss-badge — skip HUD dup. */}
         {missTeach || locked ? null : (

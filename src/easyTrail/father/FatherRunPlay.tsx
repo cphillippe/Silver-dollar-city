@@ -38,6 +38,7 @@ import { GEM_BURST, playGemPop, prefersReducedMotion } from '../../lib/juice'
 import { storyPanelsFor, type StoryPanel } from '../../lib/storyPanels'
 import { StoryPanelArt } from '../../components/StoryPanelArt'
 import { FATHER_HUG_MEDIA, FATHER_RUN_FACE, FATHER_SON_FACE } from '../../content/panelBlast'
+import { EasyWinPraise } from '../../components/challenges/EasyWinPraise'
 import { WinBurst } from '../../components/challenges/WinBurst'
 
 interface FatherRunPlayProps {
@@ -477,6 +478,7 @@ export function FatherRunPlay({
       </p>
       <div className="run-scene" aria-hidden>
         <WinBurst play={winStamp} stamp={FATHER_RUN_WIN} />
+        <EasyWinPraise play={winStamp} />
         <div className="run-sky" />
         <div className="run-haze" />
         <div className="run-house" />
