@@ -5,10 +5,12 @@ export function WinBurst({
   play,
   stamp = 'Locked!',
   frame,
+  showStamp = true,
 }: {
   play: boolean
   stamp?: string
   frame?: string
+  showStamp?: boolean
 }) {
   if (!play) return null
   return (
@@ -19,7 +21,7 @@ export function WinBurst({
         {frame ? (
           <img className="win-stamp-frame" src={frame} alt="" draggable={false} />
         ) : null}
-        <strong className="win-stamp is-badge">{stamp}</strong>
+        {showStamp ? <strong className="win-stamp is-badge">{stamp}</strong> : null}
       </span>
       {BURST_SPARKS.map((i) => (
         <span

@@ -55,7 +55,7 @@ export function EasyWinPraise({ play }: { play: boolean }) {
         }
       }}
     >
-      <WinBurst play stamp={line} />
+      <WinBurst play showStamp={false} />
       <p className="support-toast-body">{line}</p>
     </div>
   )
