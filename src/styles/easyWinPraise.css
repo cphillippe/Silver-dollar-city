@@ -1,0 +1,45 @@
+/* 1.4.602: Match win praise — peeled; import only from EasyWinPraise (#1021). */
+
+.easy-win-praise[data-easy-win-praise='yes'] {
+  position: fixed;
+  left: 50%;
+  top: 12%;
+  transform: translateX(-50%);
+  z-index: 33;
+  width: min(92vw, 22rem);
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fff8ee 0%, #f3e6d2 100%);
+  border: 1px solid rgba(120, 72, 24, 0.22);
+  color: #2a1a0e;
+  box-shadow: 0 8px 22px rgba(40, 22, 8, 0.12), 0 1px 0 rgba(255, 255, 255, 0.55) inset;
+  pointer-events: auto;
+  font-family: var(--sans);
+  box-sizing: border-box;
+}
+
+.easy-win-praise[data-easy-win-praise='yes'] .easy-win-praise__body {
+  margin: 0;
+  color: #2a1a0e;
+  font-size: 0.98rem;
+  line-height: 1.35;
+  font-family: inherit;
+}
+
+.easy-win-praise[data-easy-win-praise='yes'] .win-burst {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.easy-win-praise[data-easy-win-praise='yes'] .win-flash,
+.easy-win-praise[data-easy-win-praise='yes'] .win-ring {
+  position: absolute;
+}
+
+.easy-win-praise[data-easy-win-praise='yes'] .win-stamp-wrap {
+  display: none;
+}

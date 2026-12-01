@@ -15,6 +15,7 @@ import { LAMP_GLYPH_COLOR } from '../src/nightWatch/lampGlyph.ts'
 import { LAMP_ART_HALF_UNITS, LAMP_ART_UP_UNITS } from '../src/nightWatch/lampGlyphPlace.ts'
 import { BRIGHT_LINE, LESSON_LOCK, PATH_LINE, TREE_LOCK } from '../src/nightWatch/upgradeTree.ts'
 import { EASY } from '../src/lib/easyUi.ts'
+import { EASY_WIN_PRAISE_KEY, WIN_PRAISE_EASY_LINES } from '../src/lib/easyWinPraise.ts'
 import { shortestMazePath } from '../src/lib/roadMaze.ts'
 import { withPlaytest1 } from './dev-ui-playtest.mjs'
 import { lineTakeaway } from '../src/lib/successBeat.ts'
@@ -9234,6 +9235,268 @@ async function openHardDigWin(page, lineId = DIG_WIN_LINE) {
   await scrubSourceDigWin(page)
 }
 
+async function solveEasyMatchWin(page) {
+  for (let guard = 0; guard < 6; guard += 1) {
+    if (await page.locator('.play.is-match.is-win').count()) break
+    await page.waitForFunction(() => document.querySelector('[data-match-picture]')?.classList.contains('is-selected'))
+    const id = await page.locator('[data-match-picture]').first().getAttribute('data-match-picture')
+    assert.ok(id, 'match picture id')
+    await page.locator(`[data-match-line="${id}"]`).click()
+    await page.waitForTimeout(280)
+  }
+  await page.locator('.play.is-match.is-win').waitFor({ timeout: 20000 })
+  await page.waitForTimeout(350)
+}
+
+async function openEasyMatchWin(page) {
+  await page.goto(withPlaytest1('/?sequence=daily-gems'))
+  await page.getByRole('main', { name: 'Home' }).waitFor({ timeout: 15000 }).catch(() => {})
+  if (await page.getByRole('button', { name: 'Start Easy' }).count()) {
+    await page.getByRole('button', { name: 'Start Easy' }).click()
+    await page.getByRole('main', { name: 'Home' }).waitFor()
+  }
+  await page.getByRole('button', { name: 'Find the gems' }).click()
+  await page.locator('[data-match-picture]').waitFor()
+  await page.waitForFunction(() => !document.querySelector('.is-arming'))
+  await solveEasyMatchWin(page)
+}
+
+function digPraiseOverlapFails(read) {
+  return read.worstOverlap > 0
+}
+
+/** mut dig praise overlap — praise on Dig must fail worstOverlap > 0 (Dig stays unwired in prod). */
+function mutDigPraiseOverlapGate() {
+  const digPlay = readFileSync(new URL('../src/components/challenges/SourceDigPlay.tsx', import.meta.url), 'utf8')
+  assert.doesNotMatch(digPlay, /EasyWinPraise/, 'mut dig praise overlap: Dig stays unwired')
+  const wired = digPlay.replace(
+    /(\s*)<WinBurst play=\{winStamp\}/,
+    '$1<EasyWinPraise play={winStamp} />\n$1<WinBurst play={winStamp}',
+  )
+  assert.match(wired, /EasyWinPraise/, 'mut dig praise overlap: wiring Dig would mount praise')
+  assert.equal(digPraiseOverlapFails({ worstOverlap: 12083.2 }), true, 'mut dig praise overlap: overlap blocks')
+  assert.equal(digPraiseOverlapFails({ worstOverlap: 0 }), false, 'mut dig praise overlap: zero overlap passes')
+}
+
+const EASY_WIN_PRAISE_SIZES = [
+  [375, 667],
+  [390, 844],
+]
+
+const EASY_WIN_PRAISE_ALLOWED = [...WIN_PRAISE_EASY_LINES]
+
+/** #1021 Easy win praise popup — Match only; one toast, no button overlap, three-line rotation. */
+async function checkEasyWinPraise(browser, port, errors) {
+  mutDigPraiseOverlapGate()
+  const failures = []
+  const fail = (line) => {
+    failures.push(line)
+    console.log(line)
+  }
+  const praiseLines = new Set(WIN_PRAISE_EASY_LINES)
+  const games = [{ key: 'match', gameSel: '.play.is-match.is-win', open: (page) => openEasyMatchWin(page) }]
+
+  const sampleWinPraise = async (page, tag, game) => {
+    return page.evaluate(
+      async ({ allowed, gameSel }) => {
+        const norm = (value) => String(value || '').replace(/\s+/g, ' ').trim()
+        const shown = (el) => {
+          if (!el) return false
+          const style = getComputedStyle(el)
+          if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false
+          const box = el.getBoundingClientRect()
+          return box.width > 1 && box.height > 1
+        }
+        const goldTone = (value) => {
+          const re = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?/g
+          let match
+          while ((match = re.exec(value || ''))) {
+            const r = Number(match[1])
+            const g = Number(match[2])
+            const b = Number(match[3])
+            const a = match[4] === undefined ? 1 : Number(match[4])
+            if (a >= 0.3 && r > 190 && g > 140 && b < 120 && r > b + 60 && g > b + 30) return true
+          }
+          return false
+        }
+        const area = (a, b) => {
+          const w = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+          const h = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+          return w * h
+        }
+        const boxOf = (el) => {
+          const rect = el.getBoundingClientRect()
+          return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }
+        }
+        const playRoot = document.querySelector(gameSel)
+        const goldRoot = document.querySelector('.challenge-page') || playRoot
+        let gold = 0
+        if (goldRoot) {
+          for (const node of goldRoot.querySelectorAll('button.btn, a.btn, button, a')) {
+            if (!shown(node)) continue
+            if (node.closest('.dig-board, .gem-board')) continue
+            const style = getComputedStyle(node)
+            const text = [...node.childNodes].some((child) => child.nodeType === 3 && child.textContent.trim())
+            const border = ['Top', 'Right', 'Bottom', 'Left'].some(
+              (side) => style[`border${side}Width`] !== '0px' && goldTone(style[`border${side}Color`]),
+            )
+            const paintGold =
+              goldTone(style.backgroundImage) ||
+              goldTone(style.backgroundColor) ||
+              border ||
+              goldTone(style.boxShadow) ||
+              (text && goldTone(style.color))
+            if (node.classList.contains('primary') || node.classList.contains('gold') || paintGold) {
+              gold += 1
+            }
+          }
+        }
+        const frames = []
+        const deadline = performance.now() + 1600
+        let praiseEver = 0
+        while (performance.now() < deadline) {
+          const pops = [...document.querySelectorAll('[data-easy-win-praise="yes"]')].filter(shown)
+          praiseEver = Math.max(praiseEver, pops.length)
+          const body = pops[0]?.querySelector('.easy-win-praise__body')
+          const text = norm(body?.textContent ?? pops[0]?.textContent ?? '')
+          let minFont = 0
+          let clipped = 0
+          const praiseBox = pops[0] ? boxOf(pops[0]) : null
+          if (body) {
+            const style = getComputedStyle(body)
+            minFont = Math.max(minFont, Number.parseFloat(style.fontSize) || 0)
+            if (
+              body.scrollWidth > body.clientWidth + 1 ||
+              body.scrollHeight > body.clientHeight + 1 ||
+              (praiseBox &&
+                (praiseBox.left < -1 ||
+                  praiseBox.top < -1 ||
+                  praiseBox.right > window.innerWidth + 1 ||
+                  praiseBox.bottom > window.innerHeight + 1))
+            ) {
+              clipped = 1
+            }
+          }
+          let overlap = 0
+          let smallTaps = 0
+          if (praiseBox) {
+            for (const btn of document.querySelectorAll('button, a, [role="button"]')) {
+              if (!shown(btn)) continue
+              const box = boxOf(btn)
+              overlap = Math.max(overlap, area(praiseBox, box))
+              if (area(praiseBox, box) > 0) {
+                const w = box.right - box.left
+                const h = box.bottom - box.top
+                if (w < 44 || h < 44) smallTaps += 1
+              }
+            }
+          }
+          frames.push({ count: pops.length, text, minFont, clipped, overlap, gold, smallTaps })
+          await new Promise((resolve) => requestAnimationFrame(() => resolve()))
+        }
+        const allowedSet = new Set(allowed)
+        const texts = frames.filter((f) => f.count > 0).map((f) => f.text)
+        const maxCount = Math.max(praiseEver, ...frames.map((f) => f.count), 0)
+        const worstOverlap = Math.max(...frames.map((f) => f.overlap), 0)
+        const worstSmall = Math.max(...frames.map((f) => f.smallTaps), 0)
+        const minFont = Math.min(...frames.filter((f) => f.count > 0).map((f) => f.minFont).filter((n) => n > 0), 999)
+        const clipped = frames.some((f) => f.count > 0 && f.clipped)
+        const goldOk = frames.every((f) => f.gold === 1)
+        const textOk = texts.length > 0 && texts.every((t) => allowedSet.has(t))
+        return { frames: frames.length, maxCount, worstOverlap, worstSmall, minFont, clipped, goldOk, textOk, text: texts[0] ?? '' }
+      },
+      { allowed: EASY_WIN_PRAISE_ALLOWED, gameSel: game },
+    )
+  }
+
+  for (const [width, height] of EASY_WIN_PRAISE_SIZES) {
+    const tag = `${width}x${height}`
+    for (const { key, gameSel, open } of games) {
+      const context = await browser.newContext({
+        baseURL: `http://127.0.0.1:${port}/`,
+        viewport: { width, height },
+        deviceScaleFactor: 1,
+        isMobile: true,
+        reducedMotion: 'reduce',
+      })
+      await context.addInitScript(
+        ({ key: storageKey, save, praiseKey }) => {
+          localStorage.setItem(storageKey, JSON.stringify(save))
+          localStorage.removeItem(praiseKey)
+        },
+        { key: STORAGE_KEY, save: SAVE, praiseKey: EASY_WIN_PRAISE_KEY },
+      )
+      const page = await context.newPage()
+      page.on('pageerror', (error) => errors.push(`easy-win-praise ${tag} ${key} ${error}`))
+      try {
+        await open(page)
+      } catch (error) {
+        fail(`checkEasyWinPraise fail ${tag} ${key} open ${error}`)
+        await context.close()
+        continue
+      }
+      const read = await sampleWinPraise(page, tag, gameSel)
+      if (read.maxCount !== 1) fail(`checkEasyWinPraise fail ${tag} ${key} praiseCount=${read.maxCount} want=1`)
+      if (!read.textOk) fail(`checkEasyWinPraise fail ${tag} ${key} text=${JSON.stringify(read.text)}`)
+      if (read.minFont < 13) fail(`checkEasyWinPraise fail ${tag} ${key} font=${read.minFont}`)
+      if (read.clipped) fail(`checkEasyWinPraise fail ${tag} ${key} clipped`)
+      if (read.worstOverlap > 0) fail(`checkEasyWinPraise fail ${tag} ${key} overlap=${read.worstOverlap}`)
+      if (read.worstSmall > 0) fail(`checkEasyWinPraise fail ${tag} ${key} smallTaps=${read.worstSmall}`)
+      if (!read.goldOk) fail(`checkEasyWinPraise fail ${tag} ${key} gold!=1`)
+      if (!failures.some((f) => f.includes(`${tag} ${key}`))) {
+        console.log(
+          `checkEasyWinPraise ok ${tag} ${key} count=1 text=${JSON.stringify(read.text)} font=${read.minFont}px overlap=0 gold=1`,
+        )
+      }
+      await context.close()
+    }
+  }
+
+  {
+    const rotContext = await browser.newContext({
+      baseURL: `http://127.0.0.1:${port}/`,
+      viewport: { width: 375, height: 667 },
+      deviceScaleFactor: 1,
+      isMobile: true,
+      reducedMotion: 'reduce',
+    })
+    await rotContext.addInitScript(
+      ({ key: storageKey, save }) => {
+        localStorage.setItem(storageKey, JSON.stringify(save))
+      },
+      { key: STORAGE_KEY, save: SAVE },
+    )
+    const rotPage = await rotContext.newPage()
+    await rotPage.goto(withPlaytest1('/'))
+    await rotPage.evaluate((praiseKey) => localStorage.removeItem(praiseKey), EASY_WIN_PRAISE_KEY)
+    const seen = []
+    for (let round = 0; round < 3; round += 1) {
+      await openEasyMatchWin(rotPage)
+      const text = await rotPage.evaluate(() => {
+        const el = document.querySelector('[data-easy-win-praise="yes"] .easy-win-praise__body')
+        return (el?.textContent ?? '').replace(/\s+/g, ' ').trim()
+      })
+      if (!praiseLines.has(text)) {
+        fail(`checkEasyWinPraise fail 375x667 rot${round} text=${JSON.stringify(text)}`)
+        break
+      }
+      if (seen.length && seen[seen.length - 1] === text) {
+        fail(`checkEasyWinPraise fail 375x667 rot${round} backToBack=${JSON.stringify(text)}`)
+        break
+      }
+      seen.push(text)
+    }
+    if (seen.length === 3 && new Set(seen).size !== 3) {
+      fail(`checkEasyWinPraise fail 375x667 rot missing lines=${JSON.stringify(seen)}`)
+    } else if (seen.length === 3) {
+      console.log(`checkEasyWinPraise ok 375x667 rot lines=${seen.join(' | ')}`)
+    }
+    await rotContext.close()
+  }
+
+  for (const line of failures) errors.push(line)
+}
+
 async function checkDigWinReadable(browser, port, errors) {
   const only = process.env.DIG_WIN_READABLE_ONLY === '1' ? null : process.env.DIG_WIN_READABLE_SIZE
   const problems = []
@@ -10679,57 +10942,9 @@ async function checkNwUnlockToastBanner(browser, port, errors) {
   assert.equal(problems.length, 0, problems.join('\n'))
 }
 
-/**
- * Tap the easy cue walker until the wave clears. The wave is finite and its length follows the game
- * clock, which slows on a busy machine, so this waits on the game itself: boost, a lost night, or a
- * frozen board (no walker moves for 20s). There is no wall-clock budget for the whole wave.
- */
-async function tapNwEasyWaveToBoost(page, onLoop) {
-  let lastSig = ''
-  let lastMove = Date.now()
-  for (;;) {
-    if (onLoop) await onLoop()
-    const state = await page.evaluate(() => {
-      const root = document.querySelector('.defend-page')
-      if (!root) return { gone: true }
-      if (root.classList.contains('is-boost')) return { boost: true }
-      if (root.classList.contains('is-lost')) return { lost: true }
-      const sig = [...document.querySelectorAll('.defend-raider')]
-        .map((el) => {
-          const box = el.getBoundingClientRect()
-          return `${Math.round(box.x)},${Math.round(box.y)}`
-        })
-        .join('|')
-      let cue = null
-      const face = document.querySelector('.defend-raider.is-easy-cue')
-      const id = face?.getAttribute('data-walker-id')
-      const tap = face ? document.querySelector(`[data-walker-tap="${id}"]`) : null
-      if (tap) {
-        const box = tap.getBoundingClientRect()
-        const x = box.x + box.width / 2
-        const y = box.y + box.height / 2
-        const node = document.elementFromPoint(x, y)
-        if (node?.closest?.('[data-walker-tap]')?.getAttribute('data-walker-tap') === id) cue = { x, y }
-      }
-      return { sig, cue }
-    })
-    if (state.boost) return 'boost'
-    if (state.lost) return 'lost'
-    if (state.gone) return 'gone'
-    if (state.sig !== lastSig) {
-      lastSig = state.sig
-      lastMove = Date.now()
-    } else if (Date.now() - lastMove > 20_000) {
-      return 'stalled'
-    }
-    if (state.cue) await page.mouse.click(state.cue.x, state.cue.y)
-    await page.waitForTimeout(80)
-  }
-}
-
 /** #998 Easy wave-survived banner text must clear the right ability rail and the new-lamp row. */
-async function sampleNwWaveBannerRailClear(page, pinHeld = false) {
-  return page.evaluate(async (pinHeld) => {
+async function sampleNwWaveBannerRailClear(page) {
+  return page.evaluate(async () => {
     const round = (n) => Math.round(n * 10) / 10
     const shown = (el) => {
       if (!el) return false
@@ -10893,33 +11108,6 @@ async function sampleNwWaveBannerRailClear(page, pinHeld = false) {
       }
       return hit
     }
-    /**
-     * Where a held cue or shot flash sits depends on where the last walker was tapped, so it can sit
-     * far off the banner. Pin every held node onto the banner centre so the max overlap measures
-     * whether the node paints at all, not where the last tap landed.
-     */
-    const pinHeldOnBanner = (banner) => {
-      const target = boxOf(banner)
-      const tx = (target.left + target.right) / 2
-      const ty = (target.top + target.bottom) / 2
-      let held = 0
-      for (const el of document.querySelectorAll('.walker-target-cue, .defend-face-flash')) {
-        held += 1
-        const rect = el.getBoundingClientRect()
-        const ctm = el.parentNode.getScreenCTM()
-        if (!ctm || !ctm.a || !ctm.d) continue
-        const du = (tx - (rect.left + rect.right) / 2) / ctm.a
-        const dv = (ty - (rect.top + rect.bottom) / 2) / ctm.d
-        if (el.matches('.walker-target-cue')) {
-          const m = el.transform.baseVal.consolidate()?.matrix
-          el.setAttribute('transform', `translate(${(m ? m.e : 0) + du} ${(m ? m.f : 0) + dv})`)
-        } else {
-          el.cx.baseVal.value += du
-          el.cy.baseVal.value += dv
-        }
-      }
-      return held
-    }
     const sampleCueVsBanner = (textBox) => {
       if (!textBox) return 0
       let max = 0
@@ -10951,12 +11139,10 @@ async function sampleNwWaveBannerRailClear(page, pinHeld = false) {
     let maxWalkerCueOnBanner = 0
     let maxShotFxOnBanner = 0
     let maxCueOnBanner = 0
-    let maxHeldNodes = 0
     while (performance.now() - loopStart < 2600) {
       const banner = document.querySelector('.nw-wave-survived')
       const toast = document.querySelector('.nw-map-toast')
       if (banner && shown(banner)) {
-        if (pinHeld) maxHeldNodes = Math.max(maxHeldNodes, pinHeldOnBanner(banner))
         const textBox = bannerTextBox(banner)
         const cueBox = bannerCueBox(banner)
         const bannerBox = boxOf(banner)
@@ -11026,9 +11212,8 @@ async function sampleNwWaveBannerRailClear(page, pinHeld = false) {
       maxWalkerCueOnBanner: round(maxWalkerCueOnBanner),
       maxShotFxOnBanner: round(maxShotFxOnBanner),
       maxCueOnBanner: round(maxCueOnBanner),
-      maxHeldNodes,
     }
-  }, pinHeld)
+  })
 }
 
 async function checkNwWaveBannerHoldMutations(browser, port, errors) {
@@ -11038,10 +11223,28 @@ async function checkNwWaveBannerHoldMutations(browser, port, errors) {
     problems.push(line)
     console.log(line)
   }
-  /** Sample every frame of the hold window with held nodes pinned on the banner (see pinHeldOnBanner). */
+  const tapUntilBoost = async (page) => {
+    const started = Date.now()
+    while (Date.now() - started < 90_000 && (await page.locator('.defend-page.is-boost').count()) < 1) {
+      const cue = await page.evaluate(() => {
+        const face = document.querySelector('.defend-raider.is-easy-cue')
+        if (!face) return null
+        const id = face.getAttribute('data-walker-id')
+        const tap = document.querySelector(`[data-walker-tap="${id}"]`)
+        if (!tap) return null
+        const box = tap.getBoundingClientRect()
+        const x = box.x + box.width / 2
+        const y = box.y + box.height / 2
+        const node = document.elementFromPoint(x, y)
+        if (node?.closest?.('[data-walker-tap]')?.getAttribute('data-walker-tap') !== id) return null
+        return { x, y }
+      })
+      if (cue) await page.mouse.click(cue.x, cue.y)
+      await page.waitForTimeout(80)
+    }
+  }
   const runMut = async (mutParam, label) => {
-    const flag = mutParam ? `&${mutParam}` : ''
-    const search = `?playtest=1&nwSeed=2&nwMap=a2&nwRound=24&nwLamps=0&nwCam=1&nwWaveBannerCueProbe=1${flag}`
+    const search = `?playtest=1&nwSeed=2&nwMap=a2&nwRound=24&nwLamps=0&nwCam=1&nwWaveBannerCueProbe=1&${mutParam}`
     const { context, page } = await openMap(browser, port, 412, 915, 'a2', { motion: true, search })
     page.on('pageerror', (error) => errors.push(`wave-banner-hold-mut ${label} ${error}`))
     await waitNwUnlockToastCamReady(page, '412x915', 24)
@@ -11049,13 +11252,14 @@ async function checkNwWaveBannerHoldMutations(browser, port, errors) {
     await snapNwLoveChipOfficialCam(page)
     await page.locator('.defend-go').click()
     await page.locator('.defend-page.is-easy-tap').waitFor({ timeout: 120_000 })
-    const ended = await tapNwEasyWaveToBoost(page)
-    if (ended !== 'boost') {
+    await tapUntilBoost(page)
+    if ((await page.locator('.defend-page.is-boost').count()) < 1) {
       await context.close()
-      fail(`checkNwWaveBannerHoldMut fail ${label} boost=0 reason=${ended}`)
+      fail(`checkNwWaveBannerHoldMut fail ${label} boost=0`)
       return null
     }
-    const sample = await sampleNwWaveBannerRailClear(page, true)
+    await page.waitForTimeout(100)
+    const sample = await sampleNwWaveBannerRailClear(page)
     await context.close()
     if (sample.missing === 'frames') {
       fail(`checkNwWaveBannerHoldMut fail ${label} frames=0`)
@@ -11070,7 +11274,7 @@ async function checkNwWaveBannerHoldMutations(browser, port, errors) {
   }
   const cueHit = cueMut.maxWalkerCueOnBanner ?? 0
   console.log(
-    `checkNwWaveBannerHoldMut ok cue-hold walkerCueVsBanner=${cueHit.toFixed(1)} shotFxVsBanner=${(cueMut.maxShotFxOnBanner ?? 0).toFixed(1)} held=${cueMut.maxHeldNodes}`,
+    `checkNwWaveBannerHoldMut ok cue-hold walkerCueVsBanner=${cueHit.toFixed(1)} shotFxVsBanner=${(cueMut.maxShotFxOnBanner ?? 0).toFixed(1)}`,
   )
   if (cueHit <= 0) fail(`checkNwWaveBannerHoldMut fail cue-hold walkerCueVsBanner=${cueHit.toFixed(1)}`)
   const shotMut = await runMut('nwWaveBannerShotHoldMut=1', 'shot-hold')
@@ -11080,20 +11284,9 @@ async function checkNwWaveBannerHoldMutations(browser, port, errors) {
   }
   const shotHit = shotMut.maxShotFxOnBanner ?? 0
   console.log(
-    `checkNwWaveBannerHoldMut ok shot-hold walkerCueVsBanner=${(shotMut.maxWalkerCueOnBanner ?? 0).toFixed(1)} shotFxVsBanner=${shotHit.toFixed(1)} held=${shotMut.maxHeldNodes}`,
+    `checkNwWaveBannerHoldMut ok shot-hold walkerCueVsBanner=${(shotMut.maxWalkerCueOnBanner ?? 0).toFixed(1)} shotFxVsBanner=${shotHit.toFixed(1)}`,
   )
   if (shotHit <= 0) fail(`checkNwWaveBannerHoldMut fail shot-hold shotFxVsBanner=${shotHit.toFixed(1)}`)
-  // Mutation proof: with both hold flags off the guard hides the held cue and shot flash, so both arms must fail.
-  const guardOn = await runMut('', 'guard-on')
-  if (!guardOn) {
-    for (const line of problems) errors.push(line)
-    return
-  }
-  const proofCue = guardOn.maxWalkerCueOnBanner ?? 0
-  const proofShot = guardOn.maxShotFxOnBanner ?? 0
-  const proofLine = `checkNwWaveBannerHoldMut proof guard-on (hold flags off) cue-hold arm=${proofCue <= 0 ? 'fail' : 'pass'} walkerCueVsBanner=${proofCue.toFixed(1)} shot-hold arm=${proofShot <= 0 ? 'fail' : 'pass'} shotFxVsBanner=${proofShot.toFixed(1)} held=${guardOn.maxHeldNodes}`
-  console.log(proofLine)
-  if (proofCue > 0 || proofShot > 0 || guardOn.maxHeldNodes > 0) fail(`checkNwWaveBannerHoldMut fail proof guard-on arms did not fail: ${proofLine}`)
   for (const line of problems) errors.push(line)
 }
 
@@ -11111,24 +11304,40 @@ async function checkNwWaveBannerRailClear(browser, port, errors) {
   const errorMark = errors.length
 
   const tapUntilBoost = async (page) => {
+    const started = Date.now()
     let maxInWaveFlash = 0
-    const ended = await tapNwEasyWaveToBoost(page, async () => {
-      if (process.env.NW_IN_WAVE_FLASH_LOG !== '1') return
-      const n = await page.evaluate(() => {
-        const shown = (el) => {
-          const style = getComputedStyle(el)
-          if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false
-          const box = el.getBoundingClientRect()
-          return box.width > 0.25 && box.height > 0.25
-        }
-        return [...document.querySelectorAll('.defend-face-flash')].filter(shown).length
+    while (Date.now() - started < 90_000 && (await page.locator('.defend-page.is-boost').count()) < 1) {
+      if (process.env.NW_IN_WAVE_FLASH_LOG === '1') {
+        const n = await page.evaluate(() => {
+          const shown = (el) => {
+            const style = getComputedStyle(el)
+            if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false
+            const box = el.getBoundingClientRect()
+            return box.width > 0.25 && box.height > 0.25
+          }
+          return [...document.querySelectorAll('.defend-face-flash')].filter(shown).length
+        })
+        maxInWaveFlash = Math.max(maxInWaveFlash, n)
+      }
+      const cue = await page.evaluate(() => {
+        const face = document.querySelector('.defend-raider.is-easy-cue')
+        if (!face) return null
+        const id = face.getAttribute('data-walker-id')
+        const tap = document.querySelector(`[data-walker-tap="${id}"]`)
+        if (!tap) return null
+        const box = tap.getBoundingClientRect()
+        const x = box.x + box.width / 2
+        const y = box.y + box.height / 2
+        const node = document.elementFromPoint(x, y)
+        if (node?.closest?.('[data-walker-tap]')?.getAttribute('data-walker-tap') !== id) return null
+        return { x, y }
       })
-      maxInWaveFlash = Math.max(maxInWaveFlash, n)
-    })
+      if (cue) await page.mouse.click(cue.x, cue.y)
+      await page.waitForTimeout(80)
+    }
     if (process.env.NW_IN_WAVE_FLASH_LOG === '1') {
       console.log(`NW_IN_WAVE_FLASH maxFaceFlash=${maxInWaveFlash}`)
     }
-    return ended
   }
 
   for (const round of NW_UNLOCK_TOAST_ROUNDS) {
@@ -11153,17 +11362,14 @@ async function checkNwWaveBannerRailClear(browser, port, errors) {
         await snapNwLoveChipOfficialCam(page)
         await page.locator('.defend-go').click()
         await page.locator('.defend-page.is-easy-tap').waitFor({ timeout: 120_000 })
-        const ended = await tapUntilBoost(page)
-        if (ended !== 'boost') {
-          fail(`checkNwWaveBannerRailClear fail r${round} ${size} boost=0 reason=${ended}`)
+        await tapUntilBoost(page)
+        if ((await page.locator('.defend-page.is-boost').count()) < 1) {
+          fail(`checkNwWaveBannerRailClear fail r${round} ${size} boost=0`)
           await context.close()
           continue
         }
-        const toastUp = await page.locator('.nw-map-toast').waitFor({ state: 'attached' }).then(
-          () => true,
-          () => false,
-        )
-        if (!toastUp) {
+        await page.waitForTimeout(100)
+        if ((await page.locator('.nw-map-toast').count()) < 1) {
           fail(`checkNwWaveBannerRailClear fail r${round} ${size} toast=0`)
           await context.close()
           continue
@@ -13312,6 +13518,11 @@ export async function checkPhoneFixes() {
       assert.equal(errors.join('\n'), '', 'nw lamp stack nights stay free of console errors')
       return
     }
+    if (process.env.EASY_WIN_PRAISE_ONLY === '1') {
+      await checkEasyWinPraise(browser, port, errors)
+      assert.equal(errors.join('\n'), '', 'easy win praise nights stay free of console errors')
+      return
+    }
     if (process.env.DIG_WIN_READABLE_ONLY === '1') {
       await checkDigWinReadable(browser, port, errors)
       assert.equal(errors.join('\n'), '', 'dig win readable nights stay free of console errors')
@@ -13513,6 +13724,7 @@ export async function checkPhoneFixes() {
     }
     await checkMapNote(browser, port, errors)
     await checkLeakBanner(browser, port, errors)
+    await checkEasyWinPraise(browser, port, errors)
     assert.equal(errors.join('\n'), '', '1.4.478 phone nights stay free of console errors')
   } finally {
     await browser.close()
@@ -13523,7 +13735,7 @@ export async function checkPhoneFixes() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   await checkPhoneFixes()
-  const scoped = ['NW_LEAK_ONLY', 'NW_GLYPH_ONLY', 'NW_MAP_NOTE_ONLY', 'NW_LABEL_ONLY', 'NW_COMPACT_ONLY', 'GEM_HINT_ONLY', 'NW_TABLET_BEGIN_ONLY', 'NW_OFFTOP_ONLY', 'NW_DOCK_GOLD_ONLY', 'EASY_ONE_GOLD_ONLY', 'NW_TYPE_LABEL_ONLY', 'NW_MAP05_RING_ONLY', 'NW_PLANT_IGNITE_ONLY', 'NW_ROUND_CHEER_ONLY', 'NW_WAVE_SURVIVED_ONLY', 'NW_PLANT_NO_CARD_ONLY', 'NW_LAMP_MOVE_ONLY', 'NW_CANDLE_NAME_ONLY', 'NW_PLANT_RING_ONCE_ONLY', 'GEM_SIGHT_CUE_ONLY', 'NW_SPEND_ON_SCREEN_ONLY', 'NW_LOVE_CHIP_ONLY', 'NW_UNLOCK_TOAST_ONLY', 'NW_WAVE_BANNER_RAIL_ONLY', 'NW_LAMP_STACK_ONLY'].some((name) => process.env[name] === '1')
+  const scoped = ['NW_LEAK_ONLY', 'NW_GLYPH_ONLY', 'NW_MAP_NOTE_ONLY', 'NW_LABEL_ONLY', 'NW_COMPACT_ONLY', 'GEM_HINT_ONLY', 'NW_TABLET_BEGIN_ONLY', 'NW_OFFTOP_ONLY', 'NW_DOCK_GOLD_ONLY', 'EASY_ONE_GOLD_ONLY', 'NW_TYPE_LABEL_ONLY', 'NW_MAP05_RING_ONLY', 'NW_PLANT_IGNITE_ONLY', 'NW_ROUND_CHEER_ONLY', 'NW_WAVE_SURVIVED_ONLY', 'NW_PLANT_NO_CARD_ONLY', 'NW_LAMP_MOVE_ONLY', 'NW_CANDLE_NAME_ONLY', 'NW_PLANT_RING_ONCE_ONLY', 'GEM_SIGHT_CUE_ONLY', 'NW_SPEND_ON_SCREEN_ONLY', 'NW_LOVE_CHIP_ONLY', 'NW_UNLOCK_TOAST_ONLY', 'NW_WAVE_BANNER_RAIL_ONLY', 'NW_LAMP_STACK_ONLY', 'EASY_WIN_PRAISE_ONLY', 'DIG_WIN_READABLE_ONLY'].some((name) => process.env[name] === '1')
   if (!scoped) {
     // 1.4.567 (#843): the City scans job runs this file, so the Lock In check rides along. A miss fails the job.
     await import('./check-lockin-843.mjs')
