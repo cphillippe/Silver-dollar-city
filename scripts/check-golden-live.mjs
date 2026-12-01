@@ -4,6 +4,7 @@
  */
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { chromium } from 'playwright'
@@ -2385,9 +2386,77 @@ async function proveHomeOneGold(browser, origin, size, errorsOut) {
   }
 }
 
+// The Home map's own state is its layer transform. After a dock reflow it re-zooms in a frame or two
+// (ResizeObserver, then rAF, then React). Resolves once the layer transform, layer width and dock box
+// have not changed for `frames` straight frames. Throws if the map never goes still.
+const HOME_STILL_FRAMES = 30
+const HOME_STILL_CAP_FRAMES = 600
+async function homeMapStill(page, frames = HOME_STILL_FRAMES) {
+  const frameCount = await page.evaluate(
+    ([need, cap]) =>
+      new Promise((resolve, reject) => {
+        const layer = document.querySelector('.city-pan-layer')
+        const dock = document.querySelector('.easy-home-dock')
+        if (!layer) {
+          reject(new Error('no .city-pan-layer to settle'))
+          return
+        }
+        const read = () => {
+          const box = dock ? dock.getBoundingClientRect() : null
+          return `${getComputedStyle(layer).transform}|${layer.style.width}|${box ? `${box.top},${box.height}` : ''}`
+        }
+        let last = read()
+        let still = 0
+        let total = 0
+        const tick = () => {
+          const now = read()
+          still = now === last ? still + 1 : 0
+          last = now
+          total += 1
+          if (still >= need) resolve(total)
+          else if (total >= cap) reject(new Error(`the Home map never held still for ${need} frames in ${cap}`))
+          else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }),
+    [frames, HOME_STILL_CAP_FRAMES],
+  )
+  return frameCount
+}
+
+// check-city-scans swaps node:assert/strict for a counter that swallows misses. The mutation arm below
+// needs a miss that really throws, so it hands this assert the unhooked one.
+const rawAssertEqual = createRequire(import.meta.url)('node:assert/strict')
+
+async function assertDockDragLeftMap(page, where, before, equal = assert.equal) {
+  equal((await homeView(page)).tx, before, `homePan tap: ${where} a drag from the dock leaves the map where it was`)
+}
+
+/** A leaking dock would pan the map. Inject that for real, 21 px, and the dock-drag assert must throw. */
+async function proveDockDragLeakFails(page, where) {
+  const LEAK_PX = 21
+  await homeMapStill(page)
+  const before = await homeView(page)
+  const towardEnd = before.panX + LEAK_PX / before.scale <= before.maxX
+  const y = before.vp.top + 90
+  const from = { x: before.vp.left + before.vp.width / 2, y }
+  const to = { x: from.x + (towardEnd ? -LEAK_PX : LEAK_PX), y }
+  await mouseDrag(page, from, to, 4)
+  await homeMapStill(page)
+  const shift = (await homeView(page)).tx - before.tx
+  assert.ok(Math.abs(Math.abs(shift) - LEAK_PX) < 0.5, `homePan tap: ${where} the injected leak moved the map ${LEAK_PX}px (${shift})`)
+  await rawAssertEqual.rejects(
+    () => assertDockDragLeftMap(page, where, before.tx, rawAssertEqual.equal),
+    (error) => error instanceof rawAssertEqual.AssertionError && /a drag from the dock leaves the map where it was/.test(error.message),
+    `homePan tap: ${where} a ${LEAK_PX}px dock-drag leak must fail the dock-drag check`,
+  )
+  return `home-dock-drag mutation ${where}: injected ${Math.abs(shift).toFixed(3)}px leak fails the check ok`
+}
+
 // Bar 5: a drag never fires a plot tap. TAP_SLOP is 8 px.
 async function proveHomeTapSlop(browser, origin, size, errorsOut) {
   const where = `${size[0]}x${size[1]}`
+  let dockMut = ''
   const { ctx, page, errors } = await openHome(browser, origin, 'bench-next', size)
   try {
     await settleHome(page)
@@ -2446,14 +2515,19 @@ async function proveHomeTapSlop(browser, origin, size, errorsOut) {
     await page.keyboard.press('Escape')
     assert.equal(await selected(), 0, `${where} the second Esc clears it`)
 
-    // The dock never starts a pan.
+    // The dock never starts a pan. Esc just cleared the chosen house, so the dock reflows and the
+    // map re-zooms a frame or two later. Read the before value only after that has landed (#921).
+    await homeMapStill(page)
     const dockBox = await page.locator('.easy-home-dock').boundingBox()
     const t0 = (await homeView(page)).tx
     const dock = { x: dockBox.x + dockBox.width / 2, y: dockBox.y + 14 }
     await mouseDrag(page, dock, { x: dock.x - 40, y: dock.y }, 5)
     await mouseDrag(page, dock, { x: dock.x + 40, y: dock.y }, 5)
-    await page.waitForTimeout(150)
-    assert.equal((await homeView(page)).tx, t0, `homePan tap: ${where} a drag from the dock leaves the map where it was`)
+    await homeMapStill(page)
+    await assertDockDragLeftMap(page, where, t0)
+
+    // Mutation self-test (#921): a real 21px pan, as a leaking dock would cause, must fail that same assert.
+    dockMut = await proveDockDragLeakFails(page, where)
   } finally {
     errorsOut.push(...errors)
     await ctx.close()
@@ -2477,6 +2551,7 @@ async function proveHomeTapSlop(browser, origin, size, errorsOut) {
     errorsOut.push(...touch.errors)
     await touch.ctx.close()
   }
+  return dockMut
 }
 
 async function proveHomeClampAndCenter(browser, origin, size, errorsOut) {
@@ -2882,7 +2957,7 @@ export async function proveHomePan(browser, origin) {
     await proveHomeOneGold(browser, origin, size, errors)
     const rim = await proveHomeBeginRim(browser, origin, size, errors)
     lines.push(`home mid-trail gold ${size[0]}x${size[1]}: map ${rim.cues}, dock ${rim.filled}, Begin rim 0`)
-    await proveHomeTapSlop(browser, origin, size, errors)
+    lines.push(await proveHomeTapSlop(browser, origin, size, errors))
     await proveHomeClampAndCenter(browser, origin, size, errors)
     await proveHomeKeys(browser, origin, size, errors)
     await proveHomeTabFocus(browser, origin, size, errors)
