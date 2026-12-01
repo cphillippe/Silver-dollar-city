@@ -28,10 +28,16 @@ export function playerVisibleChangeTitle(title: string): string | null {
 
 export const CHANGELOG: ChangeNote[] = [
   {
-    version: '1.4.602',
+    version: '1.4.603',
     title: 'Behind the scenes: steadier Home map check',
     when: '2026-12-01',
     items: ['Nothing changes for players yet.', 'Refs #921.'],
+  },
+  {
+    version: '1.4.602',
+    title: 'Behind the scenes: steadier Night Watch checks',
+    when: '2026-11-30',
+    items: ['Nothing changes for players yet.', 'Refs #1025.', 'Refs #1012.'],
   },
   {
     version: '1.4.601',
