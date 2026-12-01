@@ -10679,9 +10679,57 @@ async function checkNwUnlockToastBanner(browser, port, errors) {
   assert.equal(problems.length, 0, problems.join('\n'))
 }
 
+/**
+ * Tap the easy cue walker until the wave clears. The wave is finite and its length follows the game
+ * clock, which slows on a busy machine, so this waits on the game itself: boost, a lost night, or a
+ * frozen board (no walker moves for 20s). There is no wall-clock budget for the whole wave.
+ */
+async function tapNwEasyWaveToBoost(page, onLoop) {
+  let lastSig = ''
+  let lastMove = Date.now()
+  for (;;) {
+    if (onLoop) await onLoop()
+    const state = await page.evaluate(() => {
+      const root = document.querySelector('.defend-page')
+      if (!root) return { gone: true }
+      if (root.classList.contains('is-boost')) return { boost: true }
+      if (root.classList.contains('is-lost')) return { lost: true }
+      const sig = [...document.querySelectorAll('.defend-raider')]
+        .map((el) => {
+          const box = el.getBoundingClientRect()
+          return `${Math.round(box.x)},${Math.round(box.y)}`
+        })
+        .join('|')
+      let cue = null
+      const face = document.querySelector('.defend-raider.is-easy-cue')
+      const id = face?.getAttribute('data-walker-id')
+      const tap = face ? document.querySelector(`[data-walker-tap="${id}"]`) : null
+      if (tap) {
+        const box = tap.getBoundingClientRect()
+        const x = box.x + box.width / 2
+        const y = box.y + box.height / 2
+        const node = document.elementFromPoint(x, y)
+        if (node?.closest?.('[data-walker-tap]')?.getAttribute('data-walker-tap') === id) cue = { x, y }
+      }
+      return { sig, cue }
+    })
+    if (state.boost) return 'boost'
+    if (state.lost) return 'lost'
+    if (state.gone) return 'gone'
+    if (state.sig !== lastSig) {
+      lastSig = state.sig
+      lastMove = Date.now()
+    } else if (Date.now() - lastMove > 20_000) {
+      return 'stalled'
+    }
+    if (state.cue) await page.mouse.click(state.cue.x, state.cue.y)
+    await page.waitForTimeout(80)
+  }
+}
+
 /** #998 Easy wave-survived banner text must clear the right ability rail and the new-lamp row. */
-async function sampleNwWaveBannerRailClear(page) {
-  return page.evaluate(async () => {
+async function sampleNwWaveBannerRailClear(page, pinHeld = false) {
+  return page.evaluate(async (pinHeld) => {
     const round = (n) => Math.round(n * 10) / 10
     const shown = (el) => {
       if (!el) return false
@@ -10845,6 +10893,33 @@ async function sampleNwWaveBannerRailClear(page) {
       }
       return hit
     }
+    /**
+     * Where a held cue or shot flash sits depends on where the last walker was tapped, so it can sit
+     * far off the banner. Pin every held node onto the banner centre so the max overlap measures
+     * whether the node paints at all, not where the last tap landed.
+     */
+    const pinHeldOnBanner = (banner) => {
+      const target = boxOf(banner)
+      const tx = (target.left + target.right) / 2
+      const ty = (target.top + target.bottom) / 2
+      let held = 0
+      for (const el of document.querySelectorAll('.walker-target-cue, .defend-face-flash')) {
+        held += 1
+        const rect = el.getBoundingClientRect()
+        const ctm = el.parentNode.getScreenCTM()
+        if (!ctm || !ctm.a || !ctm.d) continue
+        const du = (tx - (rect.left + rect.right) / 2) / ctm.a
+        const dv = (ty - (rect.top + rect.bottom) / 2) / ctm.d
+        if (el.matches('.walker-target-cue')) {
+          const m = el.transform.baseVal.consolidate()?.matrix
+          el.setAttribute('transform', `translate(${(m ? m.e : 0) + du} ${(m ? m.f : 0) + dv})`)
+        } else {
+          el.cx.baseVal.value += du
+          el.cy.baseVal.value += dv
+        }
+      }
+      return held
+    }
     const sampleCueVsBanner = (textBox) => {
       if (!textBox) return 0
       let max = 0
@@ -10876,10 +10951,12 @@ async function sampleNwWaveBannerRailClear(page) {
     let maxWalkerCueOnBanner = 0
     let maxShotFxOnBanner = 0
     let maxCueOnBanner = 0
+    let maxHeldNodes = 0
     while (performance.now() - loopStart < 2600) {
       const banner = document.querySelector('.nw-wave-survived')
       const toast = document.querySelector('.nw-map-toast')
       if (banner && shown(banner)) {
+        if (pinHeld) maxHeldNodes = Math.max(maxHeldNodes, pinHeldOnBanner(banner))
         const textBox = bannerTextBox(banner)
         const cueBox = bannerCueBox(banner)
         const bannerBox = boxOf(banner)
@@ -10949,8 +11026,9 @@ async function sampleNwWaveBannerRailClear(page) {
       maxWalkerCueOnBanner: round(maxWalkerCueOnBanner),
       maxShotFxOnBanner: round(maxShotFxOnBanner),
       maxCueOnBanner: round(maxCueOnBanner),
+      maxHeldNodes,
     }
-  })
+  }, pinHeld)
 }
 
 async function checkNwWaveBannerHoldMutations(browser, port, errors) {
@@ -10960,28 +11038,10 @@ async function checkNwWaveBannerHoldMutations(browser, port, errors) {
     problems.push(line)
     console.log(line)
   }
-  const tapUntilBoost = async (page) => {
-    const started = Date.now()
-    while (Date.now() - started < 90_000 && (await page.locator('.defend-page.is-boost').count()) < 1) {
-      const cue = await page.evaluate(() => {
-        const face = document.querySelector('.defend-raider.is-easy-cue')
-        if (!face) return null
-        const id = face.getAttribute('data-walker-id')
-        const tap = document.querySelector(`[data-walker-tap="${id}"]`)
-        if (!tap) return null
-        const box = tap.getBoundingClientRect()
-        const x = box.x + box.width / 2
-        const y = box.y + box.height / 2
-        const node = document.elementFromPoint(x, y)
-        if (node?.closest?.('[data-walker-tap]')?.getAttribute('data-walker-tap') !== id) return null
-        return { x, y }
-      })
-      if (cue) await page.mouse.click(cue.x, cue.y)
-      await page.waitForTimeout(80)
-    }
-  }
+  /** Sample every frame of the hold window with held nodes pinned on the banner (see pinHeldOnBanner). */
   const runMut = async (mutParam, label) => {
-    const search = `?playtest=1&nwSeed=2&nwMap=a2&nwRound=24&nwLamps=0&nwCam=1&nwWaveBannerCueProbe=1&${mutParam}`
+    const flag = mutParam ? `&${mutParam}` : ''
+    const search = `?playtest=1&nwSeed=2&nwMap=a2&nwRound=24&nwLamps=0&nwCam=1&nwWaveBannerCueProbe=1${flag}`
     const { context, page } = await openMap(browser, port, 412, 915, 'a2', { motion: true, search })
     page.on('pageerror', (error) => errors.push(`wave-banner-hold-mut ${label} ${error}`))
     await waitNwUnlockToastCamReady(page, '412x915', 24)
@@ -10989,14 +11049,13 @@ async function checkNwWaveBannerHoldMutations(browser, port, errors) {
     await snapNwLoveChipOfficialCam(page)
     await page.locator('.defend-go').click()
     await page.locator('.defend-page.is-easy-tap').waitFor({ timeout: 120_000 })
-    await tapUntilBoost(page)
-    if ((await page.locator('.defend-page.is-boost').count()) < 1) {
+    const ended = await tapNwEasyWaveToBoost(page)
+    if (ended !== 'boost') {
       await context.close()
-      fail(`checkNwWaveBannerHoldMut fail ${label} boost=0`)
+      fail(`checkNwWaveBannerHoldMut fail ${label} boost=0 reason=${ended}`)
       return null
     }
-    await page.waitForTimeout(100)
-    const sample = await sampleNwWaveBannerRailClear(page)
+    const sample = await sampleNwWaveBannerRailClear(page, true)
     await context.close()
     if (sample.missing === 'frames') {
       fail(`checkNwWaveBannerHoldMut fail ${label} frames=0`)
@@ -11011,7 +11070,7 @@ async function checkNwWaveBannerHoldMutations(browser, port, errors) {
   }
   const cueHit = cueMut.maxWalkerCueOnBanner ?? 0
   console.log(
-    `checkNwWaveBannerHoldMut ok cue-hold walkerCueVsBanner=${cueHit.toFixed(1)} shotFxVsBanner=${(cueMut.maxShotFxOnBanner ?? 0).toFixed(1)}`,
+    `checkNwWaveBannerHoldMut ok cue-hold walkerCueVsBanner=${cueHit.toFixed(1)} shotFxVsBanner=${(cueMut.maxShotFxOnBanner ?? 0).toFixed(1)} held=${cueMut.maxHeldNodes}`,
   )
   if (cueHit <= 0) fail(`checkNwWaveBannerHoldMut fail cue-hold walkerCueVsBanner=${cueHit.toFixed(1)}`)
   const shotMut = await runMut('nwWaveBannerShotHoldMut=1', 'shot-hold')
@@ -11021,9 +11080,20 @@ async function checkNwWaveBannerHoldMutations(browser, port, errors) {
   }
   const shotHit = shotMut.maxShotFxOnBanner ?? 0
   console.log(
-    `checkNwWaveBannerHoldMut ok shot-hold walkerCueVsBanner=${(shotMut.maxWalkerCueOnBanner ?? 0).toFixed(1)} shotFxVsBanner=${shotHit.toFixed(1)}`,
+    `checkNwWaveBannerHoldMut ok shot-hold walkerCueVsBanner=${(shotMut.maxWalkerCueOnBanner ?? 0).toFixed(1)} shotFxVsBanner=${shotHit.toFixed(1)} held=${shotMut.maxHeldNodes}`,
   )
   if (shotHit <= 0) fail(`checkNwWaveBannerHoldMut fail shot-hold shotFxVsBanner=${shotHit.toFixed(1)}`)
+  // Mutation proof: with both hold flags off the guard hides the held cue and shot flash, so both arms must fail.
+  const guardOn = await runMut('', 'guard-on')
+  if (!guardOn) {
+    for (const line of problems) errors.push(line)
+    return
+  }
+  const proofCue = guardOn.maxWalkerCueOnBanner ?? 0
+  const proofShot = guardOn.maxShotFxOnBanner ?? 0
+  const proofLine = `checkNwWaveBannerHoldMut proof guard-on (hold flags off) cue-hold arm=${proofCue <= 0 ? 'fail' : 'pass'} walkerCueVsBanner=${proofCue.toFixed(1)} shot-hold arm=${proofShot <= 0 ? 'fail' : 'pass'} shotFxVsBanner=${proofShot.toFixed(1)} held=${guardOn.maxHeldNodes}`
+  console.log(proofLine)
+  if (proofCue > 0 || proofShot > 0 || guardOn.maxHeldNodes > 0) fail(`checkNwWaveBannerHoldMut fail proof guard-on arms did not fail: ${proofLine}`)
   for (const line of problems) errors.push(line)
 }
 
@@ -11041,40 +11111,24 @@ async function checkNwWaveBannerRailClear(browser, port, errors) {
   const errorMark = errors.length
 
   const tapUntilBoost = async (page) => {
-    const started = Date.now()
     let maxInWaveFlash = 0
-    while (Date.now() - started < 90_000 && (await page.locator('.defend-page.is-boost').count()) < 1) {
-      if (process.env.NW_IN_WAVE_FLASH_LOG === '1') {
-        const n = await page.evaluate(() => {
-          const shown = (el) => {
-            const style = getComputedStyle(el)
-            if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false
-            const box = el.getBoundingClientRect()
-            return box.width > 0.25 && box.height > 0.25
-          }
-          return [...document.querySelectorAll('.defend-face-flash')].filter(shown).length
-        })
-        maxInWaveFlash = Math.max(maxInWaveFlash, n)
-      }
-      const cue = await page.evaluate(() => {
-        const face = document.querySelector('.defend-raider.is-easy-cue')
-        if (!face) return null
-        const id = face.getAttribute('data-walker-id')
-        const tap = document.querySelector(`[data-walker-tap="${id}"]`)
-        if (!tap) return null
-        const box = tap.getBoundingClientRect()
-        const x = box.x + box.width / 2
-        const y = box.y + box.height / 2
-        const node = document.elementFromPoint(x, y)
-        if (node?.closest?.('[data-walker-tap]')?.getAttribute('data-walker-tap') !== id) return null
-        return { x, y }
+    const ended = await tapNwEasyWaveToBoost(page, async () => {
+      if (process.env.NW_IN_WAVE_FLASH_LOG !== '1') return
+      const n = await page.evaluate(() => {
+        const shown = (el) => {
+          const style = getComputedStyle(el)
+          if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false
+          const box = el.getBoundingClientRect()
+          return box.width > 0.25 && box.height > 0.25
+        }
+        return [...document.querySelectorAll('.defend-face-flash')].filter(shown).length
       })
-      if (cue) await page.mouse.click(cue.x, cue.y)
-      await page.waitForTimeout(80)
-    }
+      maxInWaveFlash = Math.max(maxInWaveFlash, n)
+    })
     if (process.env.NW_IN_WAVE_FLASH_LOG === '1') {
       console.log(`NW_IN_WAVE_FLASH maxFaceFlash=${maxInWaveFlash}`)
     }
+    return ended
   }
 
   for (const round of NW_UNLOCK_TOAST_ROUNDS) {
@@ -11099,14 +11153,17 @@ async function checkNwWaveBannerRailClear(browser, port, errors) {
         await snapNwLoveChipOfficialCam(page)
         await page.locator('.defend-go').click()
         await page.locator('.defend-page.is-easy-tap').waitFor({ timeout: 120_000 })
-        await tapUntilBoost(page)
-        if ((await page.locator('.defend-page.is-boost').count()) < 1) {
-          fail(`checkNwWaveBannerRailClear fail r${round} ${size} boost=0`)
+        const ended = await tapUntilBoost(page)
+        if (ended !== 'boost') {
+          fail(`checkNwWaveBannerRailClear fail r${round} ${size} boost=0 reason=${ended}`)
           await context.close()
           continue
         }
-        await page.waitForTimeout(100)
-        if ((await page.locator('.nw-map-toast').count()) < 1) {
+        const toastUp = await page.locator('.nw-map-toast').waitFor({ state: 'attached' }).then(
+          () => true,
+          () => false,
+        )
+        if (!toastUp) {
           fail(`checkNwWaveBannerRailClear fail r${round} ${size} toast=0`)
           await context.close()
           continue
