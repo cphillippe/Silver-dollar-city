@@ -5244,6 +5244,118 @@ body:has(.defend-page.is-easy-watch .nw-wave-survived):has(.defend-page.is-easy-
   }
 }
 
+/* 1031 Easy phone chrome: slimmer HUD, rail and dock band (viewports ≤480px, camera on phones). Tablet unchanged. */
+@media (max-width: 480px) {
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) {
+    gap: 0;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .defend-title,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) > .eyebrow {
+    display: none;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-shell {
+    --nw-rail-w: 34px;
+    --nw-gap: 0px;
+    gap: 1px;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-rail {
+    right: 0;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-hud {
+    padding: 1px 5px 1px 7px;
+    gap: 5px;
+    border-radius: 10px;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-coin {
+    gap: 3px;
+    padding: 1px 6px 1px 2px;
+    font-size: 0.68rem;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-coin .gem {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Keep the sparks star clear of the TL edge arrow (was 3px left; overlaps arrow at corner pans). */
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-balloon-slot {
+    top: 10px;
+    left: max(18px, calc(env(safe-area-inset-left, 0px) + 14px));
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-balloon-orb {
+    width: 32px;
+    height: 32px;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .defend-abilities {
+    padding: 1px;
+    gap: 2px;
+    border-radius: 10px;
+    border-width: 1px;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .defend-ability {
+    width: 44px;
+    margin-left: -10px;
+    padding: 2px 0 1px;
+    gap: 0;
+    border-radius: 8px;
+    border-width: 1px;
+    min-height: 44px;
+    font-size: 13px;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-skill-toast:not(.nw-map-toast),
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .defend-plant-first,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) #defend-plant-first {
+    font-size: 13px;
+    line-height: 1.1;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .defend-ability .gem-ability {
+    width: 40px;
+    height: 40px;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks {
+    left: 3px;
+    bottom: 3px;
+    gap: 2px;
+    max-width: min(52%, 280px);
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks .btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    font-size: 13px;
+    line-height: 1.1;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks .defend-tip,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks .defend-angel-help {
+    font-size: 13px;
+    line-height: 1.1;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-balloon-count,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-balloon-label {
+    font-size: 13px;
+    line-height: 1.1;
+  }
+
+  .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .defend-heaven-label {
+    font-size: 13px;
+  }
+}
+
 /* 1.4.464: the map list sits on the plate. Gaps and the caption let a plant tap through. */
 .defend-page.is-placing .nw-map-pick,
 .defend-page.is-placing .nw-map-rule {

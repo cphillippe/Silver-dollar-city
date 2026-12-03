@@ -1950,10 +1950,33 @@ assert.match(
 
 
 
-assert.equal(APP_VERSION, '1.4.604')
+assert.equal(APP_VERSION, '1.4.605')
+
+// 1.4.605: Easy NW small-phone chrome only (#1031), split from #1020 rest/zoom work.
+{
+  const defend605 = readFileSync(new URL('../src/styles/defend.css', import.meta.url), 'utf8')
+  const phone605 = readFileSync(new URL('./check-phone-fixes.mjs', import.meta.url), 'utf8')
+  assert.match(
+    defend605,
+    /@media \(max-width: 480px\)[\s\S]*:has\(\.nw-cam\[data-nw-cam='on'\]\)/,
+    '1.4.605 1031 chrome requires camera on at W≤480',
+  )
+  assert.match(defend605, /1031 Easy phone chrome/, '1.4.605 1031 phone chrome block exists')
+  assert.match(defend605, /--nw-rail-w: 34px/, '1.4.605 1031 slim rail width')
+  assert.match(defend605, /\.nw-balloon-count[\s\S]*font-size: 13px/, '1.4.605 sparks count type floor 13px')
+  assert.match(phone605, /function checkEasyNwSparksType/, '1.4.605 sparks type floor check exists')
+  assert.match(phone605, /function checkEasyNwChromeTap/, '1.4.605 chrome tap check exists')
+  assert.match(phone605, /NW_SPARKS_TYPE_MAPS/, '1.4.605 sparks type uses six-map matrix')
+  assert.match(
+    phone605,
+    /await checkNwLampStackClear\(browser, port, errors\)\n    await checkEasyNwChromeTap\(browser, port, errors\)\n    await checkEasyNwSparksType\(browser, port, errors\)/,
+    '1.4.605 phone path runs chrome tap then sparks type after lamp stack',
+  )
+  assert.match(phone605, /async function checkTabletBeginGold/, '1.4.605 tablet Begin/gold identity check stays wired')
+}
 
 // 1.4.604: Easy win praise on Match wins only — three-line rotation (#1021).
-assert.equal(CHANGELOG[0].version, '1.4.604', '1.4.604 is the newest row')
+assert.equal(CHANGELOG[0].version, '1.4.604', '1.4.604 is the newest row (1.4.605 ships without changelog row)')
 assert.equal(latestChange('1.4.604').title, 'A cheer when you win', '1.4.604 changelog title lock')
 assert.equal(latestChange('1.4.604').items[0], 'Win a Match game and you get a cheer.', '1.4.604 changelog item lock')
 assert.match(latestChange('1.4.604').items.join('\n'), /Refs #1021/, '1.4.604 changelog refs #1021')
@@ -2168,9 +2191,22 @@ assert.equal(playerVisibleChangeItems(latestChange('1.4.601').items).length, 0, 
     const railIdx = tail.indexOf('await checkNwWaveBannerRailClear(browser, port, errors)')
     const holdMutIdx = tail.indexOf('await checkNwWaveBannerHoldMutations(browser, port, errors)')
     const lampStackIdx = tail.indexOf('await checkNwLampStackClear(browser, port, errors)')
+    const chromeTapIdx = tail.indexOf('await checkEasyNwChromeTap(browser, port, errors)')
+    const sparksIdx = tail.indexOf('await checkEasyNwSparksType(browser, port, errors)')
     const mapNoteIdx = tail.indexOf("process.env.NW_MAP_NOTE_ONLY !== '1'")
-    if (loveIdx < 0 || unlockIdx < 0 || railIdx < 0 || holdMutIdx < 0 || lampStackIdx < 0 || mapNoteIdx < 0) return false
-    if (!(loveIdx < unlockIdx && unlockIdx < railIdx && railIdx < holdMutIdx && holdMutIdx < lampStackIdx && lampStackIdx < mapNoteIdx))
+    if (loveIdx < 0 || unlockIdx < 0 || railIdx < 0 || holdMutIdx < 0 || lampStackIdx < 0 || chromeTapIdx < 0 || sparksIdx < 0 || mapNoteIdx < 0)
+      return false
+    if (
+      !(
+        loveIdx < unlockIdx &&
+        unlockIdx < railIdx &&
+        railIdx < holdMutIdx &&
+        holdMutIdx < lampStackIdx &&
+        lampStackIdx < chromeTapIdx &&
+        chromeTapIdx < sparksIdx &&
+        sparksIdx < mapNoteIdx
+      )
+    )
       return false
     if ([...tail.matchAll(/await checkNwWaveBannerRailClear\(browser, port, errors\)/g)].length !== 1) return false
     if ([...tail.matchAll(/await checkNwWaveBannerHoldMutations\(browser, port, errors\)/g)].length !== 1) return false
@@ -2193,8 +2229,8 @@ assert.equal(playerVisibleChangeItems(latestChange('1.4.601').items).length, 0, 
     nwWaveBannerRailTailOk(
       patchPhoneTail601((tail) =>
         tail.replace(
-          '    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerHoldMutations(browser, port, errors)\n    await checkNwLampStackClear(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
-          '    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerHoldMutations(browser, port, errors)\n    await checkNwLampStackClear(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
+          '    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerHoldMutations(browser, port, errors)\n    await checkNwLampStackClear(browser, port, errors)\n    await checkEasyNwChromeTap(browser, port, errors)\n    await checkEasyNwSparksType(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
+          '    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerHoldMutations(browser, port, errors)\n    await checkNwLampStackClear(browser, port, errors)\n    await checkEasyNwChromeTap(browser, port, errors)\n    await checkEasyNwSparksType(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
         ),
       ),
     ),
@@ -2275,9 +2311,22 @@ assert.doesNotMatch(
     const railIdx = tail.indexOf('await checkNwWaveBannerRailClear(browser, port, errors)')
     const holdMutIdx = tail.indexOf('await checkNwWaveBannerHoldMutations(browser, port, errors)')
     const lampStackIdx = tail.indexOf('await checkNwLampStackClear(browser, port, errors)')
+    const chromeTapIdx = tail.indexOf('await checkEasyNwChromeTap(browser, port, errors)')
+    const sparksIdx = tail.indexOf('await checkEasyNwSparksType(browser, port, errors)')
     const mapNoteIdx = tail.indexOf("process.env.NW_MAP_NOTE_ONLY !== '1'")
-    if (loveIdx < 0 || unlockIdx < 0 || railIdx < 0 || holdMutIdx < 0 || lampStackIdx < 0 || mapNoteIdx < 0) return false
-    if (!(loveIdx < unlockIdx && unlockIdx < railIdx && railIdx < holdMutIdx && holdMutIdx < lampStackIdx && lampStackIdx < mapNoteIdx))
+    if (loveIdx < 0 || unlockIdx < 0 || railIdx < 0 || holdMutIdx < 0 || lampStackIdx < 0 || chromeTapIdx < 0 || sparksIdx < 0 || mapNoteIdx < 0)
+      return false
+    if (
+      !(
+        loveIdx < unlockIdx &&
+        unlockIdx < railIdx &&
+        railIdx < holdMutIdx &&
+        holdMutIdx < lampStackIdx &&
+        lampStackIdx < chromeTapIdx &&
+        chromeTapIdx < sparksIdx &&
+        sparksIdx < mapNoteIdx
+      )
+    )
       return false
     if ([...tail.matchAll(/await checkNwUnlockToastBanner\(browser, port, errors\)/g)].length !== 1) return false
     if (countNwUnlockToastBannerDefs(src) !== 1) return false
@@ -2295,8 +2344,8 @@ assert.doesNotMatch(
     nwUnlockToastTailOk(
       patchPhoneTail600((tail) =>
         tail.replace(
-          '    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerHoldMutations(browser, port, errors)\n    await checkNwLampStackClear(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
-          '    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerHoldMutations(browser, port, errors)\n    await checkNwLampStackClear(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
+          '    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerHoldMutations(browser, port, errors)\n    await checkNwLampStackClear(browser, port, errors)\n    await checkEasyNwChromeTap(browser, port, errors)\n    await checkEasyNwSparksType(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
+          '    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerHoldMutations(browser, port, errors)\n    await checkNwLampStackClear(browser, port, errors)\n    await checkEasyNwChromeTap(browser, port, errors)\n    await checkEasyNwSparksType(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
         ),
       ),
     ),
@@ -2319,8 +2368,8 @@ assert.doesNotMatch(
     nwUnlockToastTailOk(
       patchPhoneTail600((tail) =>
         tail.replace(
-          '    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerHoldMutations(browser, port, errors)\n    await checkNwLampStackClear(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
-          '    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {\n    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerHoldMutations(browser, port, errors)\n    await checkNwLampStackClear(browser, port, errors)\n',
+          '    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerHoldMutations(browser, port, errors)\n    await checkNwLampStackClear(browser, port, errors)\n    await checkEasyNwChromeTap(browser, port, errors)\n    await checkEasyNwSparksType(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
+          '    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {\n    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerHoldMutations(browser, port, errors)\n    await checkNwLampStackClear(browser, port, errors)\n    await checkEasyNwChromeTap(browser, port, errors)\n    await checkEasyNwSparksType(browser, port, errors)\n',
         ),
       ),
     ),
@@ -2332,7 +2381,7 @@ assert.doesNotMatch(
       patchPhoneTail600((tail) =>
         tail
           .replace(
-            '    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerHoldMutations(browser, port, errors)\n    await checkNwLampStackClear(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
+            '    await checkNwUnlockToastBanner(browser, port, errors)\n    await checkNwWaveBannerRailClear(browser, port, errors)\n    await checkNwWaveBannerHoldMutations(browser, port, errors)\n    await checkNwLampStackClear(browser, port, errors)\n    await checkEasyNwChromeTap(browser, port, errors)\n    await checkEasyNwSparksType(browser, port, errors)\n    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {',
             '    if (process.env.NW_MAP_NOTE_ONLY !== \'1\') {\n',
           )
           .replace('  await browser.close()', '    await checkNwUnlockToastBanner(browser, port, errors)\n  await browser.close()'),
@@ -6086,7 +6135,8 @@ assert.equal(
   STREET_CHALLENGE.nodes.find((node) => node.id === 'person-juniper')?.text,
   'Juniper Wick',
 )
-assert.equal(latestChange(APP_VERSION).version, APP_VERSION)
+assert.equal(CHANGELOG[0].version, '1.4.604', '1.4.605 ships with 1.4.604 as the newest changelog row')
+assert.equal(APP_VERSION, '1.4.605', '1.4.605 app version without a changelog row')
 assert.equal(CONTENT_PACKS[0]?.id, 'core-v0')
 assert.ok(CONTENT_PACKS[0]?.areaIds.includes('observatory'))
 assert.ok(CONTENT_PACKS[0]?.areaIds.includes('ink-court'))
@@ -7220,7 +7270,7 @@ assert.doesNotMatch(
   readFileSync(new URL('../src/content/plain.ts', import.meta.url), 'utf8'),
   /A true main idea can turn/,
 )
-assert.doesNotMatch(latestChange(APP_VERSION).items.join('\n'), /A true main idea can turn/)
+assert.doesNotMatch(latestChange('1.4.604').items.join('\n'), /A true main idea can turn/)
 assert.match(easyUiSrc, /Main idea = the short true line we keep/)
 assert.match(defendNightSrc, /is-easy-walker/)
 assert.match(defendSrc, /(waveSpeed|nightEnemies\.speed)\(easy\)/)
@@ -7524,7 +7574,7 @@ assert.match(easyUiSrc, /saved: 'Lock In'/)
 assert.match(easyUiSrc, /connections: 'Connections'/)
 assert.match(easyUiSrc, /Things you can use/)
 assert.doesNotMatch(
-  latestChange(APP_VERSION).items.join('\n'),
+  latestChange('1.4.604').items.join('\n'),
   /dossier|ledger|scaffold|proofs|offline-first|held ideas|Evidence Journal/i,
 )
 assert.match(defendSrc, /taught = true/)
@@ -14156,7 +14206,7 @@ console.log('check-city: ok')
     '1.4.180 empty-lot Place·Person·Tool row (#232)',
   )
   assert.doesNotMatch(
-    latestChange(APP_VERSION).items.join('\n'),
+    latestChange('1.4.604').items.join('\n'),
     /full-bleed map|Witness Square candy|Fixes #217|Fixes #213/i,
     '1.4.180 must not claim Map Witness or #217 letterbox fix',
   )
@@ -14181,7 +14231,7 @@ console.log('check-city: ok')
   )
   assert.match(snapPlay182, /1\.4\.182: ≤720 peels HUD/)
   assert.doesNotMatch(
-    latestChange(APP_VERSION).items.join('\n'),
+    latestChange('1.4.604').items.join('\n'),
     /Fixes #232|empty-lot|Fixes #217/i,
     '1.4.182 must not claim Manage 180 or Map letterbox',
   )
