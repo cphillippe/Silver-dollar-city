@@ -5271,12 +5271,12 @@ const NW_DOCK_GOLD_SEARCH = '?playtest=1&nwSeed=2&nwMap=a2&nwRound=18&nwLamps=0'
  * measured on unmodified 1.4.581 (the live fail). Rounded to 0.1px.
  * The pressed Candle dock sits 1px lower; that shift is the existing press, not this hop.
  */
-// 1.4.588: 13px Easy chip moves the open card <=1.1px (placement avoids the chip rect)
+// 1.4.605 #1031: cam-on phone chrome (34px rail, 48.4 Begin) re-pins dock gold layout at ≤480; 768 unchanged.
 const NW_DOCK_GOLD_BASE = {
   '375x667': {
     plant: {
-      begin: { x: 67.5, y: 602.6, w: 240, h: 56.4 },
-      rail: { x: 310, y: 98, w: 60, h: 216 },
+      begin: { x: 67.5, y: 615.6, w: 240, h: 48.4 },
+      rail: { x: 341, y: 93, w: 34, h: 190 },
       docks: {
         'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
         'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
@@ -5286,8 +5286,8 @@ const NW_DOCK_GOLD_BASE = {
       card: {},
     },
     selected: {
-      begin: { x: 67.5, y: 602.6, w: 240, h: 56.4 },
-      rail: { x: 310, y: 98, w: 60, h: 216 },
+      begin: { x: 67.5, y: 615.6, w: 240, h: 48.4 },
+      rail: { x: 341, y: 93, w: 34, h: 190 },
       docks: {
         'dock-candle': { x: 6, y: 178, w: 52, h: 53.1 },
         'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
@@ -5297,38 +5297,38 @@ const NW_DOCK_GOLD_BASE = {
       card: {},
     },
     planted: {
-      begin: { x: 67.5, y: 602.6, w: 240, h: 56.4 },
-      rail: { x: 310, y: 98, w: 60, h: 216 },
+      begin: { x: 65.5, y: 615.6, w: 240, h: 48.4 },
+      rail: { x: 339, y: 93, w: 34, h: 190 },
       docks: {
-        'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
-        'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
-        'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 },
-        'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 },
+        'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 },
+        'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 },
+        'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 },
+        'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 },
       },
       card: {},
     },
     card: {
-      begin: { x: 67.5, y: 602.6, w: 240, h: 56.4 },
-      rail: { x: 310, y: 98, w: 60, h: 216 },
+      begin: { x: 65.5, y: 615.6, w: 240, h: 48.4 },
+      rail: { x: 339, y: 93, w: 34, h: 190 },
       docks: {
-        'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
-        'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
-        'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 },
-        'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 },
+        'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 },
+        'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 },
+        'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 },
+        'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 },
       },
       card: {
-        pull: { x: 194.5, y: 168.4, w: 32, h: 32 },
-        'pip-far': { x: 66.5, y: 202.8, w: 18, h: 16 },
-        'buy-far': { x: 146.5, y: 178.1, w: 46, h: 44 },
-        'pip-strong': { x: 66.5, y: 247.8, w: 18, h: 16 },
-        'buy-strong': { x: 146.5, y: 223.1, w: 46, h: 44 },
+        pull: { x: 192.5, y: 168.4, w: 32, h: 32 },
+        'pip-far': { x: 64.5, y: 202.8, w: 18, h: 16 },
+        'buy-far': { x: 144.5, y: 178.1, w: 46, h: 44 },
+        'pip-strong': { x: 64.5, y: 247.8, w: 18, h: 16 },
+        'buy-strong': { x: 144.5, y: 223.1, w: 46, h: 44 },
       },
     },
   },
   '390x844': {
     plant: {
-      begin: { x: 75, y: 779.6, w: 240, h: 56.4 },
-      rail: { x: 325, y: 98, w: 60, h: 216 },
+      begin: { x: 75, y: 792.6, w: 240, h: 48.4 },
+      rail: { x: 356, y: 93, w: 34, h: 190 },
       docks: {
         'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
         'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
@@ -5338,8 +5338,8 @@ const NW_DOCK_GOLD_BASE = {
       card: {},
     },
     selected: {
-      begin: { x: 75, y: 779.6, w: 240, h: 56.4 },
-      rail: { x: 325, y: 98, w: 60, h: 216 },
+      begin: { x: 75, y: 792.6, w: 240, h: 48.4 },
+      rail: { x: 356, y: 93, w: 34, h: 190 },
       docks: {
         'dock-candle': { x: 6, y: 178, w: 52, h: 53.1 },
         'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
@@ -5349,38 +5349,38 @@ const NW_DOCK_GOLD_BASE = {
       card: {},
     },
     planted: {
-      begin: { x: 75, y: 779.6, w: 240, h: 56.4 },
-      rail: { x: 325, y: 98, w: 60, h: 216 },
+      begin: { x: 73, y: 792.6, w: 240, h: 48.4 },
+      rail: { x: 354, y: 93, w: 34, h: 190 },
       docks: {
-        'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
-        'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
-        'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 },
-        'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 },
+        'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 },
+        'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 },
+        'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 },
+        'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 },
       },
       card: {},
     },
     card: {
-      begin: { x: 75, y: 779.6, w: 240, h: 56.4 },
-      rail: { x: 325, y: 98, w: 60, h: 216 },
+      begin: { x: 73, y: 792.6, w: 240, h: 48.4 },
+      rail: { x: 354, y: 93, w: 34, h: 190 },
       docks: {
-        'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
-        'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
-        'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 },
-        'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 },
+        'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 },
+        'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 },
+        'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 },
+        'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 },
       },
       card: {
-        pull: { x: 273.3, y: 130, w: 32, h: 32 },
-        'pip-far': { x: 145.3, y: 164.4, w: 18, h: 16 },
-        'buy-far': { x: 225.3, y: 139.6, w: 46, h: 44 },
-        'pip-strong': { x: 145.3, y: 209.4, w: 18, h: 16 },
-        'buy-strong': { x: 225.3, y: 184.6, w: 46, h: 44 },
+        pull: { x: 271.3, y: 130, w: 32, h: 32 },
+        'pip-far': { x: 143.3, y: 164.4, w: 18, h: 16 },
+        'buy-far': { x: 223.3, y: 139.6, w: 46, h: 44 },
+        'pip-strong': { x: 143.3, y: 209.4, w: 18, h: 16 },
+        'buy-strong': { x: 223.3, y: 184.6, w: 46, h: 44 },
       },
     },
   },
   '412x915': {
     plant: {
-      begin: { x: 86, y: 850.6, w: 240, h: 56.4 },
-      rail: { x: 347, y: 98, w: 60, h: 216 },
+      begin: { x: 86, y: 863.6, w: 240, h: 48.4 },
+      rail: { x: 378, y: 93, w: 34, h: 190 },
       docks: {
         'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
         'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
@@ -5390,8 +5390,8 @@ const NW_DOCK_GOLD_BASE = {
       card: {},
     },
     selected: {
-      begin: { x: 86, y: 850.6, w: 240, h: 56.4 },
-      rail: { x: 347, y: 98, w: 60, h: 216 },
+      begin: { x: 86, y: 863.6, w: 240, h: 48.4 },
+      rail: { x: 378, y: 93, w: 34, h: 190 },
       docks: {
         'dock-candle': { x: 6, y: 178, w: 52, h: 53.1 },
         'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
@@ -5401,31 +5401,31 @@ const NW_DOCK_GOLD_BASE = {
       card: {},
     },
     planted: {
-      begin: { x: 86, y: 850.6, w: 240, h: 56.4 },
-      rail: { x: 347, y: 98, w: 60, h: 216 },
+      begin: { x: 84, y: 863.6, w: 240, h: 48.4 },
+      rail: { x: 376, y: 93, w: 34, h: 190 },
       docks: {
-        'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
-        'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
-        'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 },
-        'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 },
+        'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 },
+        'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 },
+        'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 },
+        'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 },
       },
       card: {},
     },
     card: {
-      begin: { x: 86, y: 850.6, w: 240, h: 56.4 },
-      rail: { x: 347, y: 98, w: 60, h: 216 },
+      begin: { x: 84, y: 863.6, w: 240, h: 48.4 },
+      rail: { x: 376, y: 93, w: 34, h: 190 },
       docks: {
-        'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
-        'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
-        'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 },
-        'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 },
+        'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 },
+        'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 },
+        'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 },
+        'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 },
       },
       card: {
-        pull: { x: 275.9, y: 130, w: 32, h: 32 },
-        'pip-far': { x: 147.9, y: 164.4, w: 18, h: 16 },
-        'buy-far': { x: 227.9, y: 139.6, w: 46, h: 44 },
-        'pip-strong': { x: 147.9, y: 209.4, w: 18, h: 16 },
-        'buy-strong': { x: 227.9, y: 184.6, w: 46, h: 44 },
+        pull: { x: 273.9, y: 130, w: 32, h: 32 },
+        'pip-far': { x: 145.9, y: 164.4, w: 18, h: 16 },
+        'buy-far': { x: 225.9, y: 139.6, w: 46, h: 44 },
+        'pip-strong': { x: 145.9, y: 209.4, w: 18, h: 16 },
+        'buy-strong': { x: 225.9, y: 184.6, w: 46, h: 44 },
       },
     },
   },
