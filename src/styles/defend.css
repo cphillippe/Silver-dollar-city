@@ -5324,14 +5324,28 @@ body:has(.defend-page.is-easy-watch .nw-wave-survived):has(.defend-page.is-easy-
     height: 40px;
   }
 
-  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks {
+  /* Pre-Begin: keep .nw-docks width:0 (below); never blanket .nw-docks .btn or pan drags get eaten. */
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:has(.defend-go) .defend-go,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:has(.defend-go) .defend-go.is-awaiting-plant,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:has(.defend-go) .defend-go.is-awaiting-plant:disabled,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:has(.defend-go) .defend-go.is-after-plant {
+    bottom: 3px;
+    min-height: 44px;
+    min-width: 44px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    font-size: 13px;
+    line-height: 1.1;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:not(:has(.defend-go)) {
     left: 3px;
     bottom: 3px;
     gap: 2px;
     max-width: min(52%, 280px);
   }
 
-  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks .btn {
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:not(:has(.defend-go)) .btn {
     min-height: 44px;
     min-width: 44px;
     padding-top: 10px;
