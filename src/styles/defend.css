@@ -5258,7 +5258,8 @@ body:has(.defend-page.is-easy-watch .nw-wave-survived):has(.defend-page.is-easy-
   html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-shell {
     --nw-rail-w: 34px;
     --nw-gap: 0px;
-    gap: 1px;
+    /* Keep 4px shell gap so .nw-cam clientHeight stays 574×667 (golden pan/clamp). */
+    gap: 4px;
   }
 
   html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-rail {
