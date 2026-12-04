@@ -6522,11 +6522,11 @@ const MAP05_GOLD_SEAT = {
   '768x1024': '192,224',
 }
 
-/** Camera-on map05 at 390. The picker must not move these. */
+/** Camera-on map05 at 390. The picker must not move these (#1031 cam-on chrome: 48.4 Begin, 34px rail). */
 const MAP05_RING_CAM_ON = {
-  begin: { x: 75, y: 779.6, w: 240, h: 56.4 },
+  begin: { x: 75, y: 792.6, w: 240, h: 48.4 },
   candle: { x: 6, y: 177, w: 52, h: 53.1 },
-  rail: { x: 325, y: 98, w: 60, h: 216 },
+  rail: { x: 356, y: 93, w: 34, h: 190 },
   seats: [
     { x: -39.6, y: -42.4, w: 85.3, h: 85.3 },
     { x: 86.5, y: 588.1, w: 85.3, h: 85.3 },
