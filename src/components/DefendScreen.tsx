@@ -538,11 +538,16 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
     const root = document.documentElement
     const body = document.body
     if (!easy || !camOn || !phoneSe) return
-    const w = root.clientWidth
-    if (w >= 280) root.style.setProperty('--nw-stable-vw', `${w}px`)
+    const pinStableVw = () => {
+      const width = root.clientWidth
+      if (width >= 280) root.style.setProperty('--nw-stable-vw', `${width}px`)
+    }
+    pinStableVw()
     root.style.overflow = 'hidden'
     body.style.overflow = 'hidden'
+    const settle = requestAnimationFrame(pinStableVw)
     return () => {
+      cancelAnimationFrame(settle)
       root.style.removeProperty('--nw-stable-vw')
       root.style.overflow = ''
       body.style.overflow = ''
