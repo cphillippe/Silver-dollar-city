@@ -5246,6 +5246,11 @@ body:has(.defend-page.is-easy-watch .nw-wave-survived):has(.defend-page.is-easy-
 
 /* 1031 Easy phone chrome: slimmer HUD, rail and dock band (viewports ≤480px, camera on phones). Tablet unchanged. */
 @media (max-width: 480px) {
+  html[data-easy='on']:has(.defend-page.is-easy-watch .nw-cam[data-nw-cam='on']),
+  html[data-easy='on']:has(.defend-page.is-easy-watch .nw-cam[data-nw-cam='on']) body {
+    overflow: hidden;
+  }
+
   html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) {
     gap: 0;
   }
@@ -6428,6 +6433,15 @@ body:has(.defend-page.is-easy-watch .nw-wave-survived):has(.defend-page.is-easy-
     transform: translateX(-50%);
     pointer-events: auto;
     z-index: 3;
+  }
+
+  /* Cam-on #1031: stable horizontal center (50vw hops ±2px when the scrollbar toggles). */
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:has(.defend-go) .defend-go,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:has(.defend-go) .defend-go.is-awaiting-plant,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:has(.defend-go) .defend-go.is-awaiting-plant:disabled,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:has(.defend-go) .defend-go.is-after-plant,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']).is-boost .defend-continue {
+    left: calc(var(--nw-stable-vw, 100vw) / 2);
   }
 
   .defend-page.is-easy-watch.is-boost .defend-clear-row button.defend-new-lamp {
