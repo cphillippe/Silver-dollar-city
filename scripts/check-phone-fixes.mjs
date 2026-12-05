@@ -5271,12 +5271,12 @@ const NW_DOCK_GOLD_SEARCH = '?playtest=1&nwSeed=2&nwMap=a2&nwRound=18&nwLamps=0'
  * measured on unmodified 1.4.581 (the live fail). Rounded to 0.1px.
  * The pressed Candle dock sits 1px lower; that shift is the existing press, not this hop.
  */
-// 1.4.588: 13px Easy chip moves the open card <=1.1px (placement avoids the chip rect)
+// 1.4.605 #1031: cam-on phone chrome (34px rail, 48.4 Begin) re-pins dock gold layout at ≤480; 768 unchanged.
 const NW_DOCK_GOLD_BASE = {
   '375x667': {
     plant: {
-      begin: { x: 67.5, y: 602.6, w: 240, h: 56.4 },
-      rail: { x: 310, y: 98, w: 60, h: 216 },
+      begin: { x: 67.5, y: 615.6, w: 240, h: 48.4 },
+      rail: { x: 341, y: 93, w: 34, h: 190 },
       docks: {
         'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
         'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
@@ -5286,8 +5286,8 @@ const NW_DOCK_GOLD_BASE = {
       card: {},
     },
     selected: {
-      begin: { x: 67.5, y: 602.6, w: 240, h: 56.4 },
-      rail: { x: 310, y: 98, w: 60, h: 216 },
+      begin: { x: 67.5, y: 615.6, w: 240, h: 48.4 },
+      rail: { x: 341, y: 93, w: 34, h: 190 },
       docks: {
         'dock-candle': { x: 6, y: 178, w: 52, h: 53.1 },
         'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
@@ -5297,38 +5297,38 @@ const NW_DOCK_GOLD_BASE = {
       card: {},
     },
     planted: {
-      begin: { x: 67.5, y: 602.6, w: 240, h: 56.4 },
-      rail: { x: 310, y: 98, w: 60, h: 216 },
+      begin: { x: 65.5, y: 615.6, w: 240, h: 48.4 },
+      rail: { x: 339, y: 93, w: 34, h: 190 },
       docks: {
-        'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
-        'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
-        'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 },
-        'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 },
+        'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 },
+        'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 },
+        'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 },
+        'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 },
       },
       card: {},
     },
     card: {
-      begin: { x: 67.5, y: 602.6, w: 240, h: 56.4 },
-      rail: { x: 310, y: 98, w: 60, h: 216 },
+      begin: { x: 65.5, y: 615.6, w: 240, h: 48.4 },
+      rail: { x: 339, y: 93, w: 34, h: 190 },
       docks: {
-        'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
-        'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
-        'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 },
-        'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 },
+        'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 },
+        'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 },
+        'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 },
+        'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 },
       },
       card: {
-        pull: { x: 194.5, y: 168.4, w: 32, h: 32 },
-        'pip-far': { x: 66.5, y: 202.8, w: 18, h: 16 },
-        'buy-far': { x: 146.5, y: 178.1, w: 46, h: 44 },
-        'pip-strong': { x: 66.5, y: 247.8, w: 18, h: 16 },
-        'buy-strong': { x: 146.5, y: 223.1, w: 46, h: 44 },
+        pull: { x: 192.5, y: 168.4, w: 32, h: 32 },
+        'pip-far': { x: 64.5, y: 202.8, w: 18, h: 16 },
+        'buy-far': { x: 144.5, y: 178.1, w: 46, h: 44 },
+        'pip-strong': { x: 64.5, y: 247.8, w: 18, h: 16 },
+        'buy-strong': { x: 144.5, y: 223.1, w: 46, h: 44 },
       },
     },
   },
   '390x844': {
     plant: {
-      begin: { x: 75, y: 779.6, w: 240, h: 56.4 },
-      rail: { x: 325, y: 98, w: 60, h: 216 },
+      begin: { x: 75, y: 792.6, w: 240, h: 48.4 },
+      rail: { x: 356, y: 93, w: 34, h: 190 },
       docks: {
         'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
         'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
@@ -5338,8 +5338,8 @@ const NW_DOCK_GOLD_BASE = {
       card: {},
     },
     selected: {
-      begin: { x: 75, y: 779.6, w: 240, h: 56.4 },
-      rail: { x: 325, y: 98, w: 60, h: 216 },
+      begin: { x: 75, y: 792.6, w: 240, h: 48.4 },
+      rail: { x: 356, y: 93, w: 34, h: 190 },
       docks: {
         'dock-candle': { x: 6, y: 178, w: 52, h: 53.1 },
         'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
@@ -5349,38 +5349,38 @@ const NW_DOCK_GOLD_BASE = {
       card: {},
     },
     planted: {
-      begin: { x: 75, y: 779.6, w: 240, h: 56.4 },
-      rail: { x: 325, y: 98, w: 60, h: 216 },
+      begin: { x: 73, y: 792.6, w: 240, h: 48.4 },
+      rail: { x: 354, y: 93, w: 34, h: 190 },
       docks: {
-        'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
-        'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
-        'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 },
-        'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 },
+        'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 },
+        'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 },
+        'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 },
+        'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 },
       },
       card: {},
     },
     card: {
-      begin: { x: 75, y: 779.6, w: 240, h: 56.4 },
-      rail: { x: 325, y: 98, w: 60, h: 216 },
+      begin: { x: 73, y: 792.6, w: 240, h: 48.4 },
+      rail: { x: 354, y: 93, w: 34, h: 190 },
       docks: {
-        'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
-        'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
-        'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 },
-        'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 },
+        'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 },
+        'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 },
+        'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 },
+        'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 },
       },
       card: {
-        pull: { x: 273.3, y: 130, w: 32, h: 32 },
-        'pip-far': { x: 145.3, y: 164.4, w: 18, h: 16 },
-        'buy-far': { x: 225.3, y: 139.6, w: 46, h: 44 },
-        'pip-strong': { x: 145.3, y: 209.4, w: 18, h: 16 },
-        'buy-strong': { x: 225.3, y: 184.6, w: 46, h: 44 },
+        pull: { x: 271.3, y: 130, w: 32, h: 32 },
+        'pip-far': { x: 143.3, y: 164.4, w: 18, h: 16 },
+        'buy-far': { x: 223.3, y: 139.6, w: 46, h: 44 },
+        'pip-strong': { x: 143.3, y: 209.4, w: 18, h: 16 },
+        'buy-strong': { x: 223.3, y: 184.6, w: 46, h: 44 },
       },
     },
   },
   '412x915': {
     plant: {
-      begin: { x: 86, y: 850.6, w: 240, h: 56.4 },
-      rail: { x: 347, y: 98, w: 60, h: 216 },
+      begin: { x: 86, y: 863.6, w: 240, h: 48.4 },
+      rail: { x: 378, y: 93, w: 34, h: 190 },
       docks: {
         'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
         'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
@@ -5390,8 +5390,8 @@ const NW_DOCK_GOLD_BASE = {
       card: {},
     },
     selected: {
-      begin: { x: 86, y: 850.6, w: 240, h: 56.4 },
-      rail: { x: 347, y: 98, w: 60, h: 216 },
+      begin: { x: 86, y: 863.6, w: 240, h: 48.4 },
+      rail: { x: 378, y: 93, w: 34, h: 190 },
       docks: {
         'dock-candle': { x: 6, y: 178, w: 52, h: 53.1 },
         'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
@@ -5401,31 +5401,31 @@ const NW_DOCK_GOLD_BASE = {
       card: {},
     },
     planted: {
-      begin: { x: 86, y: 850.6, w: 240, h: 56.4 },
-      rail: { x: 347, y: 98, w: 60, h: 216 },
+      begin: { x: 84, y: 863.6, w: 240, h: 48.4 },
+      rail: { x: 376, y: 93, w: 34, h: 190 },
       docks: {
-        'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
-        'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
-        'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 },
-        'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 },
+        'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 },
+        'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 },
+        'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 },
+        'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 },
       },
       card: {},
     },
     card: {
-      begin: { x: 86, y: 850.6, w: 240, h: 56.4 },
-      rail: { x: 347, y: 98, w: 60, h: 216 },
+      begin: { x: 84, y: 863.6, w: 240, h: 48.4 },
+      rail: { x: 376, y: 93, w: 34, h: 190 },
       docks: {
-        'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 },
-        'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 },
-        'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 },
-        'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 },
+        'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 },
+        'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 },
+        'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 },
+        'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 },
       },
       card: {
-        pull: { x: 275.9, y: 130, w: 32, h: 32 },
-        'pip-far': { x: 147.9, y: 164.4, w: 18, h: 16 },
-        'buy-far': { x: 227.9, y: 139.6, w: 46, h: 44 },
-        'pip-strong': { x: 147.9, y: 209.4, w: 18, h: 16 },
-        'buy-strong': { x: 227.9, y: 184.6, w: 46, h: 44 },
+        pull: { x: 273.9, y: 130, w: 32, h: 32 },
+        'pip-far': { x: 145.9, y: 164.4, w: 18, h: 16 },
+        'buy-far': { x: 225.9, y: 139.6, w: 46, h: 44 },
+        'pip-strong': { x: 145.9, y: 209.4, w: 18, h: 16 },
+        'buy-strong': { x: 225.9, y: 184.6, w: 46, h: 44 },
       },
     },
   },
@@ -5903,22 +5903,22 @@ const TYPE_LABEL_SEATS = [
 /** Tap rects measured on this Easy night. Begin at 390 matches the 1.4.582 dock pin. */
 const TYPE_LABEL_PINS = {
   '375x667': {
-    planted: { begin: { x: 67.5, y: 602.6, w: 240, h: 56.4 }, continue: null, rail: { 'rail-love': { x: 316, y: 104, w: 48, h: 48 }, 'rail-logic': { x: 316, y: 156, w: 48, h: 48 }, 'rail-reason': { x: 316, y: 208, w: 48, h: 48 }, 'rail-science': { x: 316, y: 260, w: 48, h: 48 } }, docks: { 'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 }, 'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 }, 'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 }, 'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 } }, card: {} },
-    card: { begin: { x: 67.5, y: 602.6, w: 240, h: 56.4 }, continue: null, rail: { 'rail-love': { x: 316, y: 104, w: 48, h: 48 }, 'rail-logic': { x: 316, y: 156, w: 48, h: 48 }, 'rail-reason': { x: 316, y: 208, w: 48, h: 48 }, 'rail-science': { x: 316, y: 260, w: 48, h: 48 } }, docks: { 'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 }, 'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 }, 'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 }, 'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 } }, card: { pull: { x: 216, y: 398, w: 32, h: 32 }, 'pip-far': { x: 88, y: 432.4, w: 18, h: 16 }, 'buy-far': { x: 168, y: 407.7, w: 46, h: 44 }, 'pip-strong': { x: 88, y: 477.4, w: 18, h: 16 }, 'buy-strong': { x: 168, y: 452.7, w: 46, h: 44 } } },
-    r5: { begin: null, continue: { x: 125, y: 603, w: 125, h: 56 }, rail: { 'rail-love': { x: 316, y: 104, w: 48, h: 48 }, 'rail-logic': { x: 316, y: 156, w: 48, h: 48 }, 'rail-reason': { x: 316, y: 208, w: 48, h: 48 }, 'rail-science': { x: 316, y: 260, w: 48, h: 48 } }, docks: { 'dock-new': { x: 6, y: 321.9, w: 52, h: 53.1 }, 'dock-candle': { x: 6, y: 377.9, w: 52, h: 53.1 } }, card: {} },
-    r1: { begin: null, continue: { x: 125, y: 603, w: 125, h: 56 }, rail: { 'rail-love': { x: 316, y: 104, w: 48, h: 48 }, 'rail-logic': { x: 316, y: 156, w: 48, h: 48 }, 'rail-reason': { x: 316, y: 208, w: 48, h: 48 }, 'rail-science': { x: 316, y: 260, w: 48, h: 48 } }, docks: { 'dock-new': { x: 6, y: 321.9, w: 52, h: 53.1 } }, card: {} },
+    planted: { begin: { x: 65.5, y: 615.6, w: 240, h: 48.4 }, continue: null, rail: { 'rail-love': { x: 331, y: 95, w: 44, h: 45 }, 'rail-logic': { x: 331, y: 142, w: 44, h: 45 }, 'rail-reason': { x: 331, y: 189, w: 44, h: 45 }, 'rail-science': { x: 331, y: 236, w: 44, h: 45 } }, docks: { 'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 }, 'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 }, 'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 }, 'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 } }, card: {} },
+    card: { begin: { x: 65.5, y: 615.6, w: 240, h: 48.4 }, continue: null, rail: { 'rail-love': { x: 331, y: 95, w: 44, h: 45 }, 'rail-logic': { x: 331, y: 142, w: 44, h: 45 }, 'rail-reason': { x: 331, y: 189, w: 44, h: 45 }, 'rail-science': { x: 331, y: 236, w: 44, h: 45 } }, docks: { 'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 }, 'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 }, 'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 }, 'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 } }, card: { pull: { x: 214, y: 398, w: 32, h: 32 }, 'pip-far': { x: 86, y: 432.4, w: 18, h: 16 }, 'buy-far': { x: 166, y: 407.7, w: 46, h: 44 }, 'pip-strong': { x: 86, y: 477.4, w: 18, h: 16 }, 'buy-strong': { x: 166, y: 452.7, w: 46, h: 44 } } },
+    r5: { begin: null, continue: { x: 145.5, y: 600, w: 86, h: 56 }, rail: { 'rail-love': { x: 331, y: 95, w: 44, h: 45 }, 'rail-logic': { x: 331, y: 142, w: 44, h: 45 }, 'rail-reason': { x: 331, y: 189, w: 44, h: 45 }, 'rail-science': { x: 331, y: 236, w: 44, h: 45 } }, docks: { 'dock-new': { x: 7, y: 261, w: 52, h: 111 }, 'dock-candle': { x: 7, y: 331.3, w: 52, h: 96.7 } }, card: {} },
+    r1: { begin: null, continue: { x: 145.5, y: 600, w: 86, h: 56 }, rail: { 'rail-love': { x: 331, y: 95, w: 44, h: 45 }, 'rail-logic': { x: 331, y: 142, w: 44, h: 45 }, 'rail-reason': { x: 331, y: 189, w: 44, h: 45 }, 'rail-science': { x: 331, y: 236, w: 44, h: 45 } }, docks: { 'dock-new': { x: 7, y: 261, w: 52, h: 111 } }, card: {} },
   },
   '390x844': {
-    planted: { begin: { x: 75, y: 779.6, w: 240, h: 56.4 }, continue: null, rail: { 'rail-love': { x: 331, y: 104, w: 48, h: 48 }, 'rail-logic': { x: 331, y: 156, w: 48, h: 48 }, 'rail-reason': { x: 331, y: 208, w: 48, h: 48 }, 'rail-science': { x: 331, y: 260, w: 48, h: 48 } }, docks: { 'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 }, 'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 }, 'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 }, 'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 } }, card: {} },
-    card: { begin: { x: 75, y: 779.6, w: 240, h: 56.4 }, continue: null, rail: { 'rail-love': { x: 331, y: 104, w: 48, h: 48 }, 'rail-logic': { x: 331, y: 156, w: 48, h: 48 }, 'rail-reason': { x: 331, y: 208, w: 48, h: 48 }, 'rail-science': { x: 331, y: 260, w: 48, h: 48 } }, docks: { 'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 }, 'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 }, 'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 }, 'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 } }, card: { pull: { x: 233.3, y: 269.9, w: 32, h: 32 }, 'pip-far': { x: 105.3, y: 304.3, w: 18, h: 16 }, 'buy-far': { x: 185.3, y: 279.5, w: 46, h: 44 }, 'pip-strong': { x: 105.3, y: 349.3, w: 18, h: 16 }, 'buy-strong': { x: 185.3, y: 324.5, w: 46, h: 44 } } },
-    r5: { begin: null, continue: { x: 132.5, y: 780, w: 125, h: 56 }, rail: { 'rail-love': { x: 331, y: 104, w: 48, h: 48 }, 'rail-logic': { x: 331, y: 156, w: 48, h: 48 }, 'rail-reason': { x: 331, y: 208, w: 48, h: 48 }, 'rail-science': { x: 331, y: 260, w: 48, h: 48 } }, docks: { 'dock-new': { x: 6, y: 498.9, w: 52, h: 53.1 }, 'dock-candle': { x: 6, y: 554.9, w: 52, h: 53.1 } }, card: {} },
-    r1: { begin: null, continue: { x: 132.5, y: 780, w: 125, h: 56 }, rail: { 'rail-love': { x: 331, y: 104, w: 48, h: 48 }, 'rail-logic': { x: 331, y: 156, w: 48, h: 48 }, 'rail-reason': { x: 331, y: 208, w: 48, h: 48 }, 'rail-science': { x: 331, y: 260, w: 48, h: 48 } }, docks: { 'dock-new': { x: 6, y: 498.9, w: 52, h: 53.1 } }, card: {} },
+    planted: { begin: { x: 73, y: 792.6, w: 240, h: 48.4 }, continue: null, rail: { 'rail-love': { x: 346, y: 95, w: 44, h: 45 }, 'rail-logic': { x: 346, y: 142, w: 44, h: 45 }, 'rail-reason': { x: 346, y: 189, w: 44, h: 45 }, 'rail-science': { x: 346, y: 236, w: 44, h: 45 } }, docks: { 'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 }, 'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 }, 'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 }, 'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 } }, card: {} },
+    card: { begin: { x: 73, y: 792.6, w: 240, h: 48.4 }, continue: null, rail: { 'rail-love': { x: 346, y: 95, w: 44, h: 45 }, 'rail-logic': { x: 346, y: 142, w: 44, h: 45 }, 'rail-reason': { x: 346, y: 189, w: 44, h: 45 }, 'rail-science': { x: 346, y: 236, w: 44, h: 45 } }, docks: { 'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 }, 'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 }, 'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 }, 'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 } }, card: { pull: { x: 231.3, y: 269.9, w: 32, h: 32 }, 'pip-far': { x: 103.3, y: 304.3, w: 18, h: 16 }, 'buy-far': { x: 183.3, y: 279.5, w: 46, h: 44 }, 'pip-strong': { x: 103.3, y: 349.3, w: 18, h: 16 }, 'buy-strong': { x: 183.3, y: 324.5, w: 46, h: 44 } } },
+    r5: { begin: null, continue: { x: 153, y: 777, w: 86, h: 56 }, rail: { 'rail-love': { x: 346, y: 95, w: 44, h: 45 }, 'rail-logic': { x: 346, y: 142, w: 44, h: 45 }, 'rail-reason': { x: 346, y: 189, w: 44, h: 45 }, 'rail-science': { x: 346, y: 236, w: 44, h: 45 } }, docks: { 'dock-new': { x: 7, y: 438, w: 52, h: 111 }, 'dock-candle': { x: 7, y: 508.3, w: 52, h: 96.7 } }, card: {} },
+    r1: { begin: null, continue: { x: 153, y: 777, w: 86, h: 56 }, rail: { 'rail-love': { x: 346, y: 95, w: 44, h: 45 }, 'rail-logic': { x: 346, y: 142, w: 44, h: 45 }, 'rail-reason': { x: 346, y: 189, w: 44, h: 45 }, 'rail-science': { x: 346, y: 236, w: 44, h: 45 } }, docks: { 'dock-new': { x: 7, y: 438, w: 52, h: 111 } }, card: {} },
   },
   '412x915': {
-    planted: { begin: { x: 86, y: 850.6, w: 240, h: 56.4 }, continue: null, rail: { 'rail-love': { x: 353, y: 104, w: 48, h: 48 }, 'rail-logic': { x: 353, y: 156, w: 48, h: 48 }, 'rail-reason': { x: 353, y: 208, w: 48, h: 48 }, 'rail-science': { x: 353, y: 260, w: 48, h: 48 } }, docks: { 'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 }, 'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 }, 'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 }, 'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 } }, card: {} },
-    card: { begin: { x: 86, y: 850.6, w: 240, h: 56.4 }, continue: null, rail: { 'rail-love': { x: 353, y: 104, w: 48, h: 48 }, 'rail-logic': { x: 353, y: 156, w: 48, h: 48 }, 'rail-reason': { x: 353, y: 208, w: 48, h: 48 }, 'rail-science': { x: 353, y: 260, w: 48, h: 48 } }, docks: { 'dock-candle': { x: 6, y: 177, w: 52, h: 53.1 }, 'dock-bell': { x: 6, y: 235, w: 52, h: 53.1 }, 'dock-incense': { x: 6, y: 293, w: 52, h: 53.1 }, 'dock-cross': { x: 6, y: 351, w: 52, h: 53.1 } }, card: { pull: { x: 226, y: 349, w: 32, h: 32 }, 'pip-far': { x: 98, y: 383.4, w: 18, h: 16 }, 'buy-far': { x: 178, y: 358.6, w: 46, h: 44 }, 'pip-strong': { x: 98, y: 428.4, w: 18, h: 16 }, 'buy-strong': { x: 178, y: 403.6, w: 46, h: 44 } } },
-    r5: { begin: null, continue: { x: 143.5, y: 851, w: 125, h: 56 }, rail: { 'rail-love': { x: 353, y: 104, w: 48, h: 48 }, 'rail-logic': { x: 353, y: 156, w: 48, h: 48 }, 'rail-reason': { x: 353, y: 208, w: 48, h: 48 }, 'rail-science': { x: 353, y: 260, w: 48, h: 48 } }, docks: { 'dock-new': { x: 6, y: 569.9, w: 52, h: 53.1 }, 'dock-candle': { x: 6, y: 625.9, w: 52, h: 53.1 } }, card: {} },
-    r1: { begin: null, continue: { x: 143.5, y: 851, w: 125, h: 56 }, rail: { 'rail-love': { x: 353, y: 104, w: 48, h: 48 }, 'rail-logic': { x: 353, y: 156, w: 48, h: 48 }, 'rail-reason': { x: 353, y: 208, w: 48, h: 48 }, 'rail-science': { x: 353, y: 260, w: 48, h: 48 } }, docks: { 'dock-new': { x: 6, y: 569.9, w: 52, h: 53.1 } }, card: {} },
+    planted: { begin: { x: 84, y: 863.6, w: 240, h: 48.4 }, continue: null, rail: { 'rail-love': { x: 368, y: 95, w: 44, h: 45 }, 'rail-logic': { x: 368, y: 142, w: 44, h: 45 }, 'rail-reason': { x: 368, y: 189, w: 44, h: 45 }, 'rail-science': { x: 368, y: 236, w: 44, h: 45 } }, docks: { 'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 }, 'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 }, 'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 }, 'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 } }, card: {} },
+    card: { begin: { x: 84, y: 863.6, w: 240, h: 48.4 }, continue: null, rail: { 'rail-love': { x: 368, y: 95, w: 44, h: 45 }, 'rail-logic': { x: 368, y: 142, w: 44, h: 45 }, 'rail-reason': { x: 368, y: 189, w: 44, h: 45 }, 'rail-science': { x: 368, y: 236, w: 44, h: 45 } }, docks: { 'dock-candle': { x: 4, y: 177, w: 52, h: 53.1 }, 'dock-bell': { x: 4, y: 235, w: 52, h: 53.1 }, 'dock-incense': { x: 4, y: 293, w: 52, h: 53.1 }, 'dock-cross': { x: 4, y: 351, w: 52, h: 53.1 } }, card: { pull: { x: 224, y: 349, w: 32, h: 32 }, 'pip-far': { x: 96, y: 383.4, w: 18, h: 16 }, 'buy-far': { x: 176, y: 358.6, w: 46, h: 44 }, 'pip-strong': { x: 96, y: 428.4, w: 18, h: 16 }, 'buy-strong': { x: 176, y: 403.6, w: 46, h: 44 } } },
+    r5: { begin: null, continue: { x: 164, y: 848, w: 86, h: 56 }, rail: { 'rail-love': { x: 368, y: 95, w: 44, h: 45 }, 'rail-logic': { x: 368, y: 142, w: 44, h: 45 }, 'rail-reason': { x: 368, y: 189, w: 44, h: 45 }, 'rail-science': { x: 368, y: 236, w: 44, h: 45 } }, docks: { 'dock-new': { x: 7, y: 509, w: 52, h: 111 }, 'dock-candle': { x: 7, y: 579.3, w: 52, h: 96.7 } }, card: {} },
+    r1: { begin: null, continue: { x: 164, y: 848, w: 86, h: 56 }, rail: { 'rail-love': { x: 368, y: 95, w: 44, h: 45 }, 'rail-logic': { x: 368, y: 142, w: 44, h: 45 }, 'rail-reason': { x: 368, y: 189, w: 44, h: 45 }, 'rail-science': { x: 368, y: 236, w: 44, h: 45 } }, docks: { 'dock-new': { x: 7, y: 509, w: 52, h: 111 } }, card: {} },
   },
   '768x1024': {
     planted: { begin: { x: 77.8, y: 710, w: 162, h: 56 }, continue: null, rail: { 'rail-love': { x: 682, y: 121, w: 60, h: 69.3 }, 'rail-logic': { x: 682, y: 196.3, w: 60, h: 69.3 }, 'rail-reason': { x: 682, y: 271.6, w: 60, h: 69.3 }, 'rail-science': { x: 682, y: 346.9, w: 60, h: 69.3 } }, docks: { 'dock-candle': { x: 77.8, y: 770, w: 162, h: 52 }, 'dock-bell': { x: 77.8, y: 826, w: 162, h: 52 }, 'dock-incense': { x: 77.8, y: 882, w: 162, h: 52 }, 'dock-cross': { x: 77.8, y: 938, w: 162, h: 52 } }, card: {} },
@@ -6522,11 +6522,11 @@ const MAP05_GOLD_SEAT = {
   '768x1024': '192,224',
 }
 
-/** Camera-on map05 at 390. The picker must not move these. */
+/** Camera-on map05 at 390. The picker must not move these (#1031 cam-on chrome: 48.4 Begin, 34px rail). */
 const MAP05_RING_CAM_ON = {
-  begin: { x: 75, y: 779.6, w: 240, h: 56.4 },
+  begin: { x: 75, y: 792.6, w: 240, h: 48.4 },
   candle: { x: 6, y: 177, w: 52, h: 53.1 },
-  rail: { x: 325, y: 98, w: 60, h: 216 },
+  rail: { x: 356, y: 93, w: 34, h: 190 },
   seats: [
     { x: -39.6, y: -42.4, w: 85.3, h: 85.3 },
     { x: 86.5, y: 588.1, w: 85.3, h: 85.3 },
@@ -13388,6 +13388,215 @@ async function checkNwLampMoveHop(browser, port, errors) {
   assert.equal(problems.length, 0, problems.join('\n'))
 }
 
+const SEAT_RAIL_SIZES = [
+  [375, 667],
+  [384, 854],
+  [390, 844],
+  [393, 852],
+  [400, 854],
+  [412, 915],
+  [768, 1024],
+]
+
+const NW_SPARKS_TYPE_MAPS = ['a2', 'far-hills', 'map03', 'map04', 'map05', 'map06']
+
+/** Every painted letter/digit in `.defend-page` (HTML computed size or SVG CTM). */
+function paintedTextInDefendPage(page) {
+  return page.evaluate(() => {
+    const root = document.querySelector('.defend-page')
+    if (!root) return []
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const hasLetterDigit = (s) => /[A-Za-z0-9]/.test(s)
+    const rectInView = (r) => r.width > 0.5 && r.height > 0.5 && r.right > 0 && r.bottom > 0 && r.left < vw && r.top < vh
+    const visuallyHidden = (el) => {
+      const style = getComputedStyle(el)
+      if (style.clip === 'rect(0px, 0px, 0px, 0px)' || style.clip === 'rect(0 0 0 0)') return true
+      if (String(style.clipPath || '').includes('inset(50%')) return true
+      const w = Number.parseFloat(style.width)
+      const h = Number.parseFloat(style.height)
+      return w <= 1.05 && h <= 1.05 && style.overflow === 'hidden'
+    }
+    const shown = (el) => {
+      if (!(el instanceof Element)) return false
+      const style = getComputedStyle(el)
+      if (style.display === 'none' || style.visibility === 'hidden' || Number.parseFloat(style.opacity) === 0) return false
+      if (el.closest('.nw-sr-only')) return false
+      if (visuallyHidden(el)) return false
+      return true
+    }
+    const tag = (el) => {
+      if (el.id) return `#${el.id}`
+      const cls = [...el.classList].slice(0, 2).join('.')
+      return cls ? `${el.tagName.toLowerCase()}.${cls}` : el.tagName.toLowerCase()
+    }
+    const rows = []
+    const seen = new Set()
+    for (const sel of ['.nw-balloon-count', '.nw-balloon-label']) {
+      const el = root.querySelector(sel)
+      if (!(el instanceof Element)) continue
+      const style = getComputedStyle(el)
+      if (style.display === 'none' || style.visibility === 'hidden' || Number.parseFloat(style.opacity) === 0) continue
+      const box = el.getBoundingClientRect()
+      if (!rectInView(box)) continue
+      const font = Number.parseFloat(style.fontSize) || 0
+      rows.push({ sel: tag(el), font, text: (el.textContent || '').trim().slice(0, 32), kind: 'html' })
+    }
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    let node
+    while ((node = walker.nextNode())) {
+      const raw = (node.textContent || '').trim()
+      if (!raw || !hasLetterDigit(raw)) continue
+      const parent = node.parentElement
+      if (!parent || !shown(parent)) continue
+      if (parent.closest('.defend-ability-claim, .nw-sr-only')) continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      for (const rect of range.getClientRects()) {
+        if (!rectInView(rect)) continue
+        const font = Number.parseFloat(getComputedStyle(parent).fontSize) || 0
+        const key = `html:${tag(parent)}:${raw.slice(0, 12)}`
+        if (seen.has(key)) break
+        seen.add(key)
+        rows.push({ sel: tag(parent), font, text: raw.slice(0, 32), kind: 'html' })
+        break
+      }
+    }
+    for (const el of root.querySelectorAll('text, tspan')) {
+      if (!shown(el)) continue
+      const raw = (el.textContent || '').trim()
+      if (!raw || !hasLetterDigit(raw)) continue
+      const svg = el.ownerSVGElement
+      const ctm = svg?.getScreenCTM()
+      if (!ctm) continue
+      const fs = Number.parseFloat(el.getAttribute('font-size') || getComputedStyle(el).fontSize || '0')
+      const sy = Math.hypot(ctm.b, ctm.d)
+      const px = fs * sy
+      if (!(px > 0)) continue
+      let inView = false
+      try {
+        const box = el.getBBox()
+        const corners = [
+          [box.x, box.y],
+          [box.x + box.width, box.y],
+          [box.x, box.y + box.height],
+          [box.x + box.width, box.y + box.height],
+        ]
+        for (const [x, y] of corners) {
+          const p = svg.createSVGPoint()
+          p.x = x
+          p.y = y
+          const q = p.matrixTransform(ctm)
+          if (q.x >= 0 && q.y >= 0 && q.x <= vw && q.y <= vh) {
+            inView = true
+            break
+          }
+        }
+      } catch {
+        const br = el.getBoundingClientRect()
+        inView = rectInView(br)
+      }
+      if (!inView) continue
+      const key = `svg:${raw.slice(0, 12)}:${px.toFixed(2)}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      rows.push({ sel: `svg text "${raw.slice(0, 12)}"`, font: px, text: raw.slice(0, 32), kind: 'svg' })
+    }
+    return rows
+  })
+}
+
+/** #1031 Easy NW: all painted type on Night Watch ≥13px (Sparks named on ok). */
+async function checkEasyNwSparksType(browser, port, errors) {
+  const fail = (line) => errors.push(line)
+  const sizeRows = process.env.MAIN_SPARKS_PROOF === '1' ? [[375, 667]] : SEAT_RAIL_SIZES
+  const mapRows = process.env.MAIN_SPARKS_PROOF === '1' ? ['map06'] : NW_SPARKS_TYPE_MAPS
+  for (const [width, height] of sizeRows) {
+    for (const map of mapRows) {
+      const label = `${map} ${width}x${height}`
+      if (width > 480) {
+        console.log(`checkEasyNwSparksType ok ${label} skip painted floor W>480 (tablet cam-off matches main)`)
+        continue
+      }
+      const camOn = width !== 768
+      const search = camOn ? '?playtest=1&nwCam=1' : '?playtest=1&nwCam=0'
+      const baseURL = process.env.PHONE_FIXES_BASE_URL || undefined
+      const { context, page } = await openMap(browser, port, width, height, map, { search, baseURL })
+      page.on('pageerror', (error) => fail(`checkEasyNwSparksType ${label} ${error}`))
+      await page.locator('.nw-balloon').waitFor({ timeout: 15_000 }).catch(() => {})
+      await page.locator('.defend-board').waitFor({ timeout: 10_000 }).catch(() => {})
+      const painted = await paintedTextInDefendPage(page)
+      const low = painted.filter((row) => row.font < 13 - 0.05)
+      const sparksCount = painted.find((row) => row.sel === 'span.nw-balloon-count')
+      const sparksLabel = painted.find((row) => row.sel === 'span.nw-balloon-label')
+      if (low.length) {
+        const sparksLow = low.filter(
+          (row) => row.sel.includes('nw-balloon') || /sparks/i.test(row.text),
+        )
+        const sparkNote =
+          sparksLow.length > 0
+            ? ` sparks=${sparksLow.map((row) => `${row.sel}=${row.font.toFixed(2)}px`).join(' ')}`
+            : ''
+        fail(
+          `checkEasyNwSparksType fail ${label} font${sparkNote} ${JSON.stringify(low.slice(0, 12))}${low.length > 12 ? ` (+${low.length - 12} more)` : ''}`,
+        )
+      } else if (!sparksCount || !sparksLabel) {
+        fail(`checkEasyNwSparksType fail ${label} sparks nodes missing count=${Boolean(sparksCount)} label=${Boolean(sparksLabel)}`)
+      } else {
+        console.log(
+          `checkEasyNwSparksType ok ${label} .nw-balloon-count=${sparksCount.font.toFixed(2)}px .nw-balloon-label=${sparksLabel.font.toFixed(2)}px painted=${painted.length}`,
+        )
+      }
+      await context.close()
+    }
+  }
+}
+
+/** #1031 Easy NW: camera-on rail, Begin, and tower taps at W≤480. */
+async function checkEasyNwChromeTap(browser, port, errors) {
+  const fail = (line) => errors.push(line)
+  for (const [width, height] of SEAT_RAIL_SIZES) {
+    if (width > 480) continue
+    const label = `${width}x${height}`
+    const { context, page } = await openMap(browser, port, width, height, 'a2', {
+      search: '?playtest=1&nwCam=1',
+    })
+    page.on('pageerror', (error) => fail(`checkEasyNwChromeTap ${label} ${error}`))
+    await page.locator('.nw-cam[data-nw-cam="on"]').waitFor({ timeout: 15_000 })
+    await page.locator('.defend-go').waitFor({ timeout: 10_000 })
+    const read = await page.evaluate(() => {
+      const round = (n) => Math.round(n * 10) / 10
+      const box = (el) => {
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        if (r.width < 1 || r.height < 1) return null
+        return { w: round(r.width), h: round(r.height) }
+      }
+      return {
+        rail: box(document.querySelector('.nw-rail')),
+        begin: box(document.querySelector('.defend-go')),
+        towers: [...document.querySelectorAll('.nw-rail .defend-ability, button.defend-new-lamp, .defend-pad')]
+          .map(box)
+          .filter(Boolean),
+      }
+    })
+    const before = errors.length
+    if (!read.rail || !read.begin) fail(`checkEasyNwChromeTap fail ${label} missing rail or begin`)
+    else {
+      if (Math.abs(read.rail.w - 34) > 1.5) fail(`checkEasyNwChromeTap fail ${label} railW=${read.rail.w} want~34`)
+      if (Math.abs(read.begin.h - 48.4) > 2.5) fail(`checkEasyNwChromeTap fail ${label} beginH=${read.begin.h} want~48.4`)
+      const badTap = read.towers.find((t) => t.w < 43.5 || t.h < 43.5)
+      if (badTap) fail(`checkEasyNwChromeTap fail ${label} towerTap=${badTap.w}x${badTap.h}`)
+    }
+    if (errors.length === before) {
+      console.log(
+        `checkEasyNwChromeTap ok ${label} railW=${read.rail?.w} beginH=${read.begin?.h} towers=${read.towers?.length ?? 0}`,
+      )
+    }
+    await context.close()
+  }
+}
+
 
 export async function checkPhoneFixes() {
   const server = await createServer({ server: { host: '127.0.0.1', port: 0 } })
@@ -13518,6 +13727,16 @@ export async function checkPhoneFixes() {
       assert.equal(errors.join('\n'), '', 'nw lamp stack nights stay free of console errors')
       return
     }
+    if (process.env.NW_SPARKS_TYPE_ONLY === '1') {
+      await checkEasyNwSparksType(browser, port, errors)
+      assert.equal(errors.join('\n'), '', 'nw sparks type nights stay free of console errors')
+      return
+    }
+    if (process.env.NW_CHROME_TAP_ONLY === '1') {
+      await checkEasyNwChromeTap(browser, port, errors)
+      assert.equal(errors.join('\n'), '', 'nw chrome tap nights stay free of console errors')
+      return
+    }
     if (process.env.EASY_WIN_PRAISE_ONLY === '1') {
       await checkEasyWinPraise(browser, port, errors)
       assert.equal(errors.join('\n'), '', 'easy win praise nights stay free of console errors')
@@ -13558,6 +13777,8 @@ export async function checkPhoneFixes() {
     await checkNwWaveBannerRailClear(browser, port, errors)
     await checkNwWaveBannerHoldMutations(browser, port, errors)
     await checkNwLampStackClear(browser, port, errors)
+    await checkEasyNwChromeTap(browser, port, errors)
+    await checkEasyNwSparksType(browser, port, errors)
     if (process.env.NW_MAP_NOTE_ONLY !== '1') {
     for (const [width, height] of WIDTHS) {
       const context = await browser.newContext({
@@ -13735,7 +13956,7 @@ export async function checkPhoneFixes() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   await checkPhoneFixes()
-  const scoped = ['NW_LEAK_ONLY', 'NW_GLYPH_ONLY', 'NW_MAP_NOTE_ONLY', 'NW_LABEL_ONLY', 'NW_COMPACT_ONLY', 'GEM_HINT_ONLY', 'NW_TABLET_BEGIN_ONLY', 'NW_OFFTOP_ONLY', 'NW_DOCK_GOLD_ONLY', 'EASY_ONE_GOLD_ONLY', 'NW_TYPE_LABEL_ONLY', 'NW_MAP05_RING_ONLY', 'NW_PLANT_IGNITE_ONLY', 'NW_ROUND_CHEER_ONLY', 'NW_WAVE_SURVIVED_ONLY', 'NW_PLANT_NO_CARD_ONLY', 'NW_LAMP_MOVE_ONLY', 'NW_CANDLE_NAME_ONLY', 'NW_PLANT_RING_ONCE_ONLY', 'GEM_SIGHT_CUE_ONLY', 'NW_SPEND_ON_SCREEN_ONLY', 'NW_LOVE_CHIP_ONLY', 'NW_UNLOCK_TOAST_ONLY', 'NW_WAVE_BANNER_RAIL_ONLY', 'NW_LAMP_STACK_ONLY', 'EASY_WIN_PRAISE_ONLY', 'DIG_WIN_READABLE_ONLY'].some((name) => process.env[name] === '1')
+  const scoped = ['NW_LEAK_ONLY', 'NW_GLYPH_ONLY', 'NW_MAP_NOTE_ONLY', 'NW_LABEL_ONLY', 'NW_COMPACT_ONLY', 'GEM_HINT_ONLY', 'NW_TABLET_BEGIN_ONLY', 'NW_OFFTOP_ONLY', 'NW_DOCK_GOLD_ONLY', 'EASY_ONE_GOLD_ONLY', 'NW_TYPE_LABEL_ONLY', 'NW_MAP05_RING_ONLY', 'NW_PLANT_IGNITE_ONLY', 'NW_ROUND_CHEER_ONLY', 'NW_WAVE_SURVIVED_ONLY', 'NW_PLANT_NO_CARD_ONLY', 'NW_LAMP_MOVE_ONLY', 'NW_CANDLE_NAME_ONLY', 'NW_PLANT_RING_ONCE_ONLY', 'GEM_SIGHT_CUE_ONLY', 'NW_SPEND_ON_SCREEN_ONLY', 'NW_LOVE_CHIP_ONLY', 'NW_UNLOCK_TOAST_ONLY', 'NW_WAVE_BANNER_RAIL_ONLY', 'NW_LAMP_STACK_ONLY', 'NW_SPARKS_TYPE_ONLY', 'NW_CHROME_TAP_ONLY', 'EASY_WIN_PRAISE_ONLY', 'DIG_WIN_READABLE_ONLY'].some((name) => process.env[name] === '1')
   if (!scoped) {
     // 1.4.567 (#843): the City scans job runs this file, so the Lock In check rides along. A miss fails the job.
     await import('./check-lockin-843.mjs')

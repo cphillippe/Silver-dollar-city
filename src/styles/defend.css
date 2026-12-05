@@ -5244,6 +5244,143 @@ body:has(.defend-page.is-easy-watch .nw-wave-survived):has(.defend-page.is-easy-
   }
 }
 
+/* 1031 Easy phone chrome: slimmer HUD, rail and dock band (viewports ≤480px, camera on phones). Tablet unchanged. */
+@media (max-width: 480px) {
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) {
+    gap: 0;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .defend-title,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) > .eyebrow {
+    display: none;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-shell {
+    --nw-rail-w: 34px;
+    --nw-gap: 0px;
+    /* Banner inset uses the W≤480 gap band (5px × 2) without moving pan geometry. */
+    --nw-banner-gap: 10px;
+    /* Keep 4px shell gap so .nw-cam clientHeight stays 574×667 (golden pan/clamp). */
+    gap: 4px;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-rail {
+    right: 0;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-hud {
+    padding: 1px 5px 1px 7px;
+    gap: 5px;
+    border-radius: 10px;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-coin {
+    gap: 3px;
+    padding: 1px 6px 1px 2px;
+    font-size: 0.68rem;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-coin .gem {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Keep the sparks star clear of the TL edge arrow (was 3px left; overlaps arrow at corner pans). */
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-balloon-slot {
+    top: 10px;
+    left: max(18px, calc(env(safe-area-inset-left, 0px) + 14px));
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-balloon-orb {
+    width: 32px;
+    height: 32px;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .defend-abilities {
+    padding: 1px;
+    gap: 2px;
+    border-radius: 10px;
+    border-width: 1px;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .defend-ability {
+    width: 44px;
+    margin-left: -10px;
+    padding: 2px 0 1px;
+    gap: 0;
+    border-radius: 8px;
+    border-width: 1px;
+    min-height: 44px;
+    font-size: 13px;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-skill-toast:not(.nw-map-toast),
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .defend-plant-first,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) #defend-plant-first {
+    font-size: 13px;
+    line-height: 1.1;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .defend-ability .gem-ability {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* Pre-Begin: keep .nw-docks width:0 (below); never blanket .nw-docks .btn or pan drags get eaten. */
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:has(.defend-go) .defend-go,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:has(.defend-go) .defend-go.is-awaiting-plant,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:has(.defend-go) .defend-go.is-awaiting-plant:disabled,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:has(.defend-go) .defend-go.is-after-plant {
+    bottom: 3px;
+    min-height: 44px;
+    min-width: 44px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    font-size: 13px;
+    line-height: 1.1;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:not(:has(.defend-go)) {
+    left: 3px;
+    bottom: 3px;
+    gap: 2px;
+    max-width: min(52%, 280px);
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks:not(:has(.defend-go)) .btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    font-size: 13px;
+    line-height: 1.1;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks .defend-tip,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-docks .defend-angel-help {
+    font-size: 13px;
+    line-height: 1.1;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-balloon-count,
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .nw-balloon-label {
+    font-size: 13px;
+    line-height: 1.1;
+  }
+
+  .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']) .defend-heaven-label {
+    font-size: 13px;
+  }
+
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']).is-boost .defend-continue {
+    width: 86px;
+    min-width: 86px;
+    max-width: 86px;
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
 /* 1.4.464: the map list sits on the plate. Gaps and the caption let a plant tap through. */
 .defend-page.is-placing .nw-map-pick,
 .defend-page.is-placing .nw-map-rule {
@@ -5870,6 +6007,42 @@ body:has(.defend-page.is-easy-watch .nw-wave-survived):has(.defend-page.is-easy-
   .defend-page.is-easy-watch:has(.nw-wave-survived):has(.nw-map-toast) .nw-map-toast {
     top: 252px;
   }
+
+  /* Cam-on #1031: slim HUD lifts the clear-row lamp column — tuck it under the stacked note (checkNwWaveBannerRailClear r18 360×780). */
+  html[data-easy='on']
+    .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']).is-boost:has(.nw-map-toast)
+    .defend-clear-row
+    button.defend-new-lamp[data-new-lamp='yes'] {
+    bottom: 220px;
+  }
+
+  html[data-easy='on']
+    .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']).is-boost:has(.nw-map-toast)
+    .defend-clear-row
+    button.defend-candle-lamp {
+    bottom: 172px;
+  }
+
+  html[data-easy='on']
+    .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']).is-boost:has(.nw-map-toast)
+    .defend-clear-row
+    button.defend-bell-lamp {
+    bottom: 124px;
+  }
+
+  html[data-easy='on']
+    .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']).is-boost:has(.nw-map-toast)
+    .defend-clear-row
+    button.defend-incense-lamp {
+    bottom: 76px;
+  }
+
+  html[data-easy='on']
+    .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']).is-boost:has(.nw-map-toast)
+    .defend-clear-row
+    button.defend-cross-lamp {
+    bottom: 28px;
+  }
 }
 
 /* Short phones: keep the stacked note clear of painted type chips (checkNwUnlockToastBanner toastVsChip). */
@@ -5892,6 +6065,17 @@ body:has(.defend-page.is-easy-watch .nw-wave-survived):has(.defend-page.is-easy-
   .defend-page.is-easy-watch:has(.nw-wave-survived):has(.nw-map-toast) .nw-map-toast {
     /* Stack in the banner gap — dock lamps start ~y371 (checkNwWaveBannerRailClear toastVsNewLamp). */
     top: 202px;
+  }
+
+  /* Cam-on #1031: slim rail needs the same stacked banner clamp (checkNwWaveBannerRailClear r18 375×667). */
+  html[data-easy='on'] .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']):has(.nw-wave-survived):has(.nw-map-toast) .nw-wave-survived {
+    top: 116px;
+    left: 12px;
+    right: calc(var(--nw-rail-w) + var(--nw-banner-gap));
+    width: auto;
+    max-width: none;
+    transform: none;
+    animation: nw-wave-survived-hold 2.4s ease-out both;
   }
 }
 

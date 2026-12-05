@@ -436,6 +436,22 @@ function hideTypeLabelsOnChrome(board: SVGSVGElement) {
     if (viewH > 0 && box.top < Math.max(headerBottom, 4) + 0.5 && hudBox) {
       box = parkBelowHudFloor(Math.max(hudBox.bottom + 4, headerBottom + 4))
     }
+    if (glyphBoxes.some((glyph) => boxesHit(box, glyph))) {
+      box = slideTypeChip(chip, [...layoutBlocks, ...glyphBoxes], false)
+      box = chip.getBoundingClientRect()
+      if (glyphBoxes.some((glyph) => boxesHit(box, glyph))) {
+        const hitGlyph = glyphBoxes.find((glyph) => boxesHit(box, glyph))
+        const floorTop = Math.max(
+          Math.max(headerBottom, 4) + 4,
+          hitGlyph ? hitGlyph.bottom + 4 : Math.max(headerBottom, 4) + 4,
+        )
+        box = slideTypeChipBelowFloor(
+          chip,
+          [...glyphBoxes, ...otherChips, ...navBlocks, ...cardBlocks, ...topbarBlocks],
+          floorTop,
+        )
+      }
+    }
     if (box.width < 1 || box.height < 1 || !chrome.some((other) => boxesHit(box, other))) chip.removeAttribute('data-chrome-hide')
     else chip.setAttribute('data-chrome-hide', 'yes')
   }
