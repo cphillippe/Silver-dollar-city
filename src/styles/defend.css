@@ -6007,6 +6007,42 @@ body:has(.defend-page.is-easy-watch .nw-wave-survived):has(.defend-page.is-easy-
   .defend-page.is-easy-watch:has(.nw-wave-survived):has(.nw-map-toast) .nw-map-toast {
     top: 252px;
   }
+
+  /* Cam-on #1031: slim HUD lifts the clear-row lamp column — tuck it under the stacked note (checkNwWaveBannerRailClear r18 360×780). */
+  html[data-easy='on']
+    .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']).is-boost:has(.nw-map-toast)
+    .defend-clear-row
+    button.defend-new-lamp[data-new-lamp='yes'] {
+    bottom: 220px;
+  }
+
+  html[data-easy='on']
+    .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']).is-boost:has(.nw-map-toast)
+    .defend-clear-row
+    button.defend-candle-lamp {
+    bottom: 172px;
+  }
+
+  html[data-easy='on']
+    .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']).is-boost:has(.nw-map-toast)
+    .defend-clear-row
+    button.defend-bell-lamp {
+    bottom: 124px;
+  }
+
+  html[data-easy='on']
+    .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']).is-boost:has(.nw-map-toast)
+    .defend-clear-row
+    button.defend-incense-lamp {
+    bottom: 76px;
+  }
+
+  html[data-easy='on']
+    .defend-page.is-easy-watch:has(.nw-cam[data-nw-cam='on']).is-boost:has(.nw-map-toast)
+    .defend-clear-row
+    button.defend-cross-lamp {
+    bottom: 28px;
+  }
 }
 
 /* Short phones: keep the stacked note clear of painted type chips (checkNwUnlockToastBanner toastVsChip). */
