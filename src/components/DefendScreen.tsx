@@ -534,25 +534,6 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
   const camRef = useRef<HTMLDivElement>(null)
   const panRef = useRef<HTMLDivElement>(null)
   const camOn = nwCameraOn(easy, phoneSe, typeof window === 'undefined' ? '' : window.location.search)
-  useLayoutEffect(() => {
-    const root = document.documentElement
-    const body = document.body
-    if (!easy || !camOn || !phoneSe) return
-    const pinStableVw = () => {
-      const width = root.clientWidth
-      if (width >= 280) root.style.setProperty('--nw-stable-vw', `${width}px`)
-    }
-    pinStableVw()
-    root.style.overflow = 'hidden'
-    body.style.overflow = 'hidden'
-    const settle = requestAnimationFrame(pinStableVw)
-    return () => {
-      cancelAnimationFrame(settle)
-      root.style.removeProperty('--nw-stable-vw')
-      root.style.overflow = ''
-      body.style.overflow = ''
-    }
-  }, [easy, camOn, phoneSe])
   const [boardBox, setBoardBox] = useState({ w: 0, h: 0 })
   const [toolLock, setToolLock] = useState<string | null>(null)
   const darkMissLine = easy && toolLock === EASY.nightMiss
