@@ -4357,6 +4357,221 @@ export async function checkGemHintSlot(browser, port, errors = []) {
   assert.equal(pending.length, 0, pending.join('\n'))
 }
 
+const EASY_MATCH_BOARD_SIZES = [
+  [360, 800],
+  [375, 812],
+  [390, 844],
+  [412, 915],
+  [430, 932],
+]
+const EASY_MATCH_BOARD_LINE = 'fg-ought'
+const EASY_MATCH_BOARD_SEED = 0
+
+function gemPathForWord(letters, word) {
+  const size = letters.length
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      for (const [dr, dc] of [
+        [0, 1],
+        [1, 0],
+        [1, 1],
+        [0, -1],
+        [-1, 0],
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+      ]) {
+        const path = []
+        let ok = true
+        for (let i = 0; i < word.length; i += 1) {
+          const rr = r + dr * i
+          const cc = c + dc * i
+          if (rr < 0 || rr >= size || cc < 0 || cc >= size || letters[rr][cc] !== word[i]) {
+            ok = false
+            break
+          }
+          path.push({ r: rr, c: cc })
+        }
+        if (ok && path.length === word.length) return path
+      }
+    }
+  }
+  return null
+}
+
+async function dragGemWord(page, path) {
+  const firstBox = await page.locator(`[data-gem-cell][data-r="${path[0].r}"][data-c="${path[0].c}"]`).boundingBox()
+  assert.ok(firstBox, 'gem cell has a box')
+  await page.mouse.move(firstBox.x + firstBox.width / 2, firstBox.y + firstBox.height / 2)
+  await page.mouse.down()
+  for (const cell of path.slice(1)) {
+    const box = await page.locator(`[data-gem-cell][data-r="${cell.r}"][data-c="${cell.c}"]`).boundingBox()
+    assert.ok(box, `gem cell ${cell.r}:${cell.c} has a box`)
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 })
+  }
+  await page.waitForTimeout(40)
+  await page.mouse.up()
+}
+
+async function openEasyMatchBoard(page, lineId = EASY_MATCH_BOARD_LINE, seed = EASY_MATCH_BOARD_SEED) {
+  await openEasyMatch(page, lineId, seed)
+  const puzzle = buildGemPuzzle(lineId, seed)
+  for (const text of ['CLARA', 'PEAK', 'HEART', 'RIGHT']) {
+    const path = gemPathForWord(puzzle.letters, text)
+    assert.ok(path, `${text} is on the ${lineId} board`)
+    await dragGemWord(page, path)
+    await page.waitForTimeout(200)
+  }
+  await page.locator('.match-score').waitFor()
+}
+
+/**
+ * #1033 Easy Match word-search board: grid stays inside its card, clears header/chips/counter,
+ * counter stays tappable, and letter cells stay at least 44px on real phone widths.
+ */
+export async function checkEasyMatchBoardLayout(browser, port, errors = []) {
+  const failures = []
+  const fail = (line) => {
+    failures.push(line)
+    console.log(line)
+  }
+
+  for (const [width, height] of EASY_MATCH_BOARD_SIZES) {
+    const tag = `${width}x${height}`
+    const context = await browser.newContext({
+      baseURL: `http://127.0.0.1:${port}/`,
+      viewport: { width, height },
+      deviceScaleFactor: 1,
+      isMobile: true,
+      reducedMotion: 'reduce',
+    })
+    await context.addInitScript(
+      ({ key, save }) => localStorage.setItem(key, JSON.stringify(save)),
+      { key: STORAGE_KEY, save: hintSave() },
+    )
+    const page = await context.newPage()
+    page.on('pageerror', (error) => errors.push(`easy-match-board ${tag} ${error}`))
+    try {
+      await openEasyMatchBoard(page)
+    } catch (error) {
+      fail(`checkEasyMatchBoardLayout fail ${tag} open ${error}`)
+      await context.close()
+      continue
+    }
+
+    const read = await page.evaluate(() => {
+      const box = (el) => el.getBoundingClientRect()
+      const contentBox = (el) => {
+        const rect = box(el)
+        const style = getComputedStyle(el)
+        const padL = Number.parseFloat(style.paddingLeft) || 0
+        const padR = Number.parseFloat(style.paddingRight) || 0
+        const padT = Number.parseFloat(style.paddingTop) || 0
+        const padB = Number.parseFloat(style.paddingBottom) || 0
+        return {
+          left: rect.left + padL,
+          right: rect.right - padR,
+          top: rect.top + padT,
+          bottom: rect.bottom - padB,
+        }
+      }
+      const overlapArea = (a, b) => {
+        const wide = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+        const tall = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+        return wide > 0 && tall > 0 ? wide * tall : 0
+      }
+      const inside = (target, frame) =>
+        target.left >= frame.left &&
+        target.right <= frame.right &&
+        target.top >= frame.top &&
+        target.bottom <= frame.bottom
+
+      const board = document.querySelector('.gem-board')
+      const scroll = document.querySelector('.gem-scroll')
+      const stage = document.querySelector('.gem-stage')
+      const score = document.querySelector('.match-score')
+      const header = document.querySelector('header.topbar')
+      const dock = document.querySelector('.match-teach-dock')
+      const boardBox = box(board)
+      const cardBox = contentBox(scroll)
+      const stageBox = contentBox(stage)
+      const scoreBox = box(score)
+      const chips = [...document.querySelectorAll('.match-teach-chip')]
+      const cells = [...document.querySelectorAll('[data-gem-cell]')]
+      const say = document.querySelector('.match-teach-say')
+      const chipLabel = document.querySelector('.match-teach-label')
+
+      const overlaps = {
+        score: overlapArea(boardBox, scoreBox),
+        header: header ? overlapArea(boardBox, box(header)) : 0,
+        dock: dock ? overlapArea(boardBox, box(dock)) : 0,
+        chips: chips.map((chip) => overlapArea(boardBox, box(chip))),
+      }
+      const cellOverlaps = cells.map((cell) => ({
+        score: overlapArea(box(cell), scoreBox),
+        min: Math.min(box(cell).width, box(cell).height),
+      }))
+      const cellMin = cellOverlaps.length ? Math.min(...cellOverlaps.map((row) => row.min)) : 0
+      const sayFont = say ? Number.parseFloat(getComputedStyle(say).fontSize) : 0
+      const chipFont = chipLabel ? Number.parseFloat(getComputedStyle(chipLabel).fontSize) : 0
+      const easyTextMin = Math.min(sayFont || Infinity, chipFont || Infinity)
+
+      const cx = scoreBox.left + scoreBox.width / 2
+      const cy = scoreBox.top + scoreBox.height / 2
+      const hit = document.elementFromPoint(cx, cy)
+      const counterHitOk = Boolean(hit && (hit === score || score.contains(hit)))
+      const counterInView =
+        scoreBox.top >= 0 && scoreBox.left >= 0 && scoreBox.bottom <= innerHeight && scoreBox.right <= innerWidth
+
+      return {
+        insideCard: inside(boardBox, cardBox),
+        boardTopFlushStage: boardBox.top === stageBox.top,
+        gapScore: scoreBox.top - boardBox.bottom,
+        overlaps,
+        cellMin,
+        cellScoreOverlap: cellOverlaps.reduce((max, row) => Math.max(max, row.score), 0),
+        easyTextMin,
+        counterHitOk,
+        counterInView,
+        rects: {
+          board: boardBox,
+          card: cardBox,
+          stage: stageBox,
+          score: scoreBox,
+        },
+      }
+    })
+
+    if (!read.insideCard) fail(`checkEasyMatchBoardLayout fail ${tag} board outside card`)
+    if (!read.boardTopFlushStage) fail(`checkEasyMatchBoardLayout fail ${tag} boardTop ${read.rects.board.top} stageTop ${read.rects.stage.top}`)
+    if (read.overlaps.score !== 0) fail(`checkEasyMatchBoardLayout fail ${tag} board/score overlap ${read.overlaps.score}`)
+    if (read.cellScoreOverlap !== 0) fail(`checkEasyMatchBoardLayout fail ${tag} cell/score overlap ${read.cellScoreOverlap}`)
+    if (read.overlaps.header !== 0) fail(`checkEasyMatchBoardLayout fail ${tag} board/header overlap ${read.overlaps.header}`)
+    if (read.overlaps.dock !== 0) fail(`checkEasyMatchBoardLayout fail ${tag} board/dock overlap ${read.overlaps.dock}`)
+    if (read.overlaps.chips.some((area) => area !== 0)) {
+      fail(`checkEasyMatchBoardLayout fail ${tag} board/chip overlap ${read.overlaps.chips.join(',')}`)
+    }
+    if (read.gapScore < 0) fail(`checkEasyMatchBoardLayout fail ${tag} gapScore ${read.gapScore}`)
+    if (!read.counterInView) fail(`checkEasyMatchBoardLayout fail ${tag} counter off-screen`)
+    if (!read.counterHitOk) fail(`checkEasyMatchBoardLayout fail ${tag} counter covered`)
+    if (!(read.cellMin >= 44)) fail(`checkEasyMatchBoardLayout fail ${tag} cellMin ${read.cellMin}`)
+    if (!(read.easyTextMin >= 13)) fail(`checkEasyMatchBoardLayout fail ${tag} easyText ${read.easyTextMin}`)
+
+    if (!failures.some((line) => line.includes(` ${tag} `))) {
+      const b = read.rects.board
+      const c = read.rects.card
+      const s = read.rects.score
+      console.log(
+        `checkEasyMatchBoardLayout ok ${tag} board=${JSON.stringify({ left: b.left, top: b.top, right: b.right, bottom: b.bottom })} card=${JSON.stringify({ left: c.left, top: c.top, right: c.right, bottom: c.bottom })} score=${JSON.stringify({ left: s.left, top: s.top, right: s.right, bottom: s.bottom })} gapScore=${read.gapScore} cellMin=${read.cellMin} easyTextMin=${read.easyTextMin}`,
+      )
+    }
+    await context.close()
+  }
+
+  for (const line of failures) errors.push(line)
+  assert.equal(failures.length, 0, failures.join('\n'))
+}
+
 /**
  * 1.4.574 (#933). Live sweep at 375, 390 and 412: camera on, banked sparks, four neighbour lamps,
  * seats 600,88 | 464,224 | 464,360 | 464,768 | 600,904, love stages 2–7. The header glyph copy
@@ -13417,6 +13632,11 @@ export async function checkPhoneFixes() {
       assert.equal(errors.join('\n'), '', 'hint slot nights stay free of console errors')
       return
     }
+    if (process.env.EASY_MATCH_BOARD_ONLY === '1') {
+      await checkEasyMatchBoardLayout(browser, port, errors)
+      assert.equal(errors.join('\n'), '', 'easy match board layout nights stay free of console errors')
+      return
+    }
     if (process.env.NW_TABLET_BEGIN_ONLY === '1') {
       await checkTabletBeginGold(browser, port, errors)
       assert.equal(errors.join('\n'), '', '1.4.577 tablet Begin nights stay free of console errors')
@@ -13535,6 +13755,7 @@ export async function checkPhoneFixes() {
     }
     await checkEasyOneGold(browser, port, errors)
     await checkGemHintSlot(browser, port, errors)
+    await checkEasyMatchBoardLayout(browser, port, errors)
     await checkTabletBeginGold(browser, port, errors)
     await checkNightRun905(browser, port, errors)
     await checkLampGlyph(browser, port, errors)
@@ -13735,7 +13956,7 @@ export async function checkPhoneFixes() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   await checkPhoneFixes()
-  const scoped = ['NW_LEAK_ONLY', 'NW_GLYPH_ONLY', 'NW_MAP_NOTE_ONLY', 'NW_LABEL_ONLY', 'NW_COMPACT_ONLY', 'GEM_HINT_ONLY', 'NW_TABLET_BEGIN_ONLY', 'NW_OFFTOP_ONLY', 'NW_DOCK_GOLD_ONLY', 'EASY_ONE_GOLD_ONLY', 'NW_TYPE_LABEL_ONLY', 'NW_MAP05_RING_ONLY', 'NW_PLANT_IGNITE_ONLY', 'NW_ROUND_CHEER_ONLY', 'NW_WAVE_SURVIVED_ONLY', 'NW_PLANT_NO_CARD_ONLY', 'NW_LAMP_MOVE_ONLY', 'NW_CANDLE_NAME_ONLY', 'NW_PLANT_RING_ONCE_ONLY', 'GEM_SIGHT_CUE_ONLY', 'NW_SPEND_ON_SCREEN_ONLY', 'NW_LOVE_CHIP_ONLY', 'NW_UNLOCK_TOAST_ONLY', 'NW_WAVE_BANNER_RAIL_ONLY', 'NW_LAMP_STACK_ONLY', 'EASY_WIN_PRAISE_ONLY', 'DIG_WIN_READABLE_ONLY'].some((name) => process.env[name] === '1')
+  const scoped = ['NW_LEAK_ONLY', 'NW_GLYPH_ONLY', 'NW_MAP_NOTE_ONLY', 'NW_LABEL_ONLY', 'NW_COMPACT_ONLY', 'GEM_HINT_ONLY', 'EASY_MATCH_BOARD_ONLY', 'NW_TABLET_BEGIN_ONLY', 'NW_OFFTOP_ONLY', 'NW_DOCK_GOLD_ONLY', 'EASY_ONE_GOLD_ONLY', 'NW_TYPE_LABEL_ONLY', 'NW_MAP05_RING_ONLY', 'NW_PLANT_IGNITE_ONLY', 'NW_ROUND_CHEER_ONLY', 'NW_WAVE_SURVIVED_ONLY', 'NW_PLANT_NO_CARD_ONLY', 'NW_LAMP_MOVE_ONLY', 'NW_CANDLE_NAME_ONLY', 'NW_PLANT_RING_ONCE_ONLY', 'GEM_SIGHT_CUE_ONLY', 'NW_SPEND_ON_SCREEN_ONLY', 'NW_LOVE_CHIP_ONLY', 'NW_UNLOCK_TOAST_ONLY', 'NW_WAVE_BANNER_RAIL_ONLY', 'NW_LAMP_STACK_ONLY', 'EASY_WIN_PRAISE_ONLY', 'DIG_WIN_READABLE_ONLY'].some((name) => process.env[name] === '1')
   if (!scoped) {
     // 1.4.567 (#843): the City scans job runs this file, so the Lock In check rides along. A miss fails the job.
     await import('./check-lockin-843.mjs')

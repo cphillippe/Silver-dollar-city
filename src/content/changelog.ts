@@ -28,6 +28,15 @@ export function playerVisibleChangeTitle(title: string): string | null {
 
 export const CHANGELOG: ChangeNote[] = [
   {
+    version: '1.4.605',
+    title: 'Easy Match board fits your phone',
+    when: '2026-12-06',
+    items: [
+      'On Easy Match word search, the letter grid stays inside its card and clears the footer counter.',
+      'Refs #1033.',
+    ],
+  },
+  {
     version: '1.4.604',
     title: 'A cheer when you win',
     when: '2026-12-01',
