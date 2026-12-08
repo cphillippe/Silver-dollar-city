@@ -70,6 +70,11 @@ export type DefendNightBoardProps = Omit<DefendNightSkyProps, 'children'> &
       boss?: boolean
       turned?: string | boolean
     } | null
+    /** Playtest: replay the last in-wave shot juice on the banner during shot-hold mut. */
+    waveBannerShotHoldPlate?: {
+      from: { x: number; y: number }
+      to: { x: number; y: number }
+    } | null
     /** Easy phone camera (#818). Plate px are `s0`, the world is zoomed by `z` and panned by `tx, ty`. */
     cam?: { s0: number; z: number; tx: number; ty: number }
   }
@@ -459,6 +464,7 @@ export function DefendNightBoard(props: DefendNightBoardProps) {
     waveBannerShotHoldMut = false,
     bannerCueProbePlate = null,
     waveBannerCueHoldPlate = null,
+    waveBannerShotHoldPlate = null,
     map, roadD, porchCandy, roadLabel, mapFeatures, pops, mapId, walkIn, cam,
   } = props
   const walkerAim = useRef<{ id: number; point: { x: number; y: number } | null; pointerType: string } | null>(null)
@@ -759,6 +765,7 @@ export function DefendNightBoard(props: DefendNightBoardProps) {
           waveBannerShotHoldMut={waveBannerShotHoldMut}
           bannerCueProbePlate={bannerCueProbePlate}
           waveBannerCueHoldPlate={waveBannerCueHoldPlate}
+          waveBannerShotHoldPlate={waveBannerShotHoldPlate}
         />
       </DefendNightSky>
       {cam ? cardPortal(towerCard) : towerCard}

@@ -11498,10 +11498,13 @@ async function checkNwWaveBannerHoldMutations(browser, port, errors) {
     return
   }
   const shotHit = shotMut.maxShotFxOnBanner ?? 0
-  console.log(
-    `checkNwWaveBannerHoldMut ok shot-hold walkerCueVsBanner=${(shotMut.maxWalkerCueOnBanner ?? 0).toFixed(1)} shotFxVsBanner=${shotHit.toFixed(1)}`,
-  )
-  if (shotHit <= 0) fail(`checkNwWaveBannerHoldMut fail shot-hold shotFxVsBanner=${shotHit.toFixed(1)}`)
+  if (shotHit <= 0) {
+    fail(`checkNwWaveBannerHoldMut fail shot-hold shotFxVsBanner=${shotHit.toFixed(1)}`)
+  } else {
+    console.log(
+      `checkNwWaveBannerHoldMut ok shot-hold walkerCueVsBanner=${(shotMut.maxWalkerCueOnBanner ?? 0).toFixed(1)} shotFxVsBanner=${shotHit.toFixed(1)}`,
+    )
+  }
   for (const line of problems) errors.push(line)
 }
 
