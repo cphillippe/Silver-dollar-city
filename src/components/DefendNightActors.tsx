@@ -304,6 +304,7 @@ export function DefendNightActorsSvg({
   waveBannerShotHoldMut = false,
   bannerCueProbePlate = null,
   waveBannerCueHoldPlate = null,
+  waveBannerShotHoldPlate = null,
 }: Omit<DefendNightActorsProps, 'tapPos' | 'fireBest' | 'tapJuice' | 'easy' | 'onBoostTower'> & {
   easy: boolean
   waveSurvivedHold?: boolean
@@ -316,6 +317,10 @@ export function DefendNightActorsSvg({
     gait?: Raider['gait']
     boss?: boolean
     turned?: string | boolean
+  } | null
+  waveBannerShotHoldPlate?: {
+    from: { x: number; y: number }
+    to: { x: number; y: number }
   } | null
 }) {
   const spawnSeen = useRef(new Set<string>())
@@ -396,6 +401,8 @@ export function DefendNightActorsSvg({
   void bannerCueProbePlate
   const walkCueHold = waveSurvivedHold && !waveBannerCueHoldMut
   const shotFxHold = waveSurvivedHold && !waveBannerShotHoldMut
+  const holdShotSnap =
+    waveSurvivedHold && waveBannerShotHoldMut && waveBannerShotHoldPlate ? waveBannerShotHoldPlate : null
   const walkerCueBody = (walker: { gait?: Raider['gait']; boss?: boolean }) => (
     <>
       <circle className="walker-cue-pad" cy={PATH_WALKER_FACE_DY} r={CUE_RING_R} />
@@ -1168,6 +1175,35 @@ export function DefendNightActorsSvg({
                     />
                   ))}
                 </g>
+              ) : null}
+              {holdShotSnap && !shotFxHold ? (
+                <>
+                  <g className="defend-shot" data-nw-shot-hold-probe="yes" aria-hidden pointerEvents="none">
+                    <line
+                      className="defend-beam-halo"
+                      x1={holdShotSnap.from.x}
+                      y1={holdShotSnap.from.y}
+                      x2={holdShotSnap.to.x}
+                      y2={holdShotSnap.to.y}
+                    />
+                    <line
+                      className="defend-beam"
+                      x1={holdShotSnap.from.x}
+                      y1={holdShotSnap.from.y}
+                      x2={holdShotSnap.to.x}
+                      y2={holdShotSnap.to.y}
+                    />
+                  </g>
+                  <g className="defend-shot-flashes" pointerEvents="none">
+                    <circle
+                      className="defend-face-flash"
+                      data-nw-shot-hold-probe="yes"
+                      cx={holdShotSnap.to.x}
+                      cy={holdShotSnap.to.y}
+                      r={PATH_WALKER_FACE_U * 0.42}
+                    />
+                  </g>
+                </>
               ) : null}
 
     </>
