@@ -28,6 +28,12 @@ export function playerVisibleChangeTitle(title: string): string | null {
 
 export const CHANGELOG: ChangeNote[] = [
   {
+    version: '1.4.605',
+    title: 'Behind the scenes: steadier NW wave banner shot-hold check',
+    when: '2026-12-07',
+    items: ['Nothing changes for players yet.', 'Refs #1035.'],
+  },
+  {
     version: '1.4.604',
     title: 'A cheer when you win',
     when: '2026-12-01',
