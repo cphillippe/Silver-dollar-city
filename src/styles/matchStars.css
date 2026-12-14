@@ -1,0 +1,72 @@
+/* Easy Match stars. Silver on purpose: the win screen's one gold is the Lock In next button. */
+.match-stars {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  line-height: 0;
+  pointer-events: none;
+}
+
+.match-stars .match-star {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  overflow: visible;
+  fill: rgba(125, 135, 153, 0.14);
+  stroke: #a3acba;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+  opacity: 0.75;
+}
+
+.match-stars .match-star.is-lit {
+  fill: #f6f8fc;
+  stroke: #3f495c;
+  stroke-width: 1.8;
+  opacity: 1;
+  filter: drop-shadow(0 1px 1px rgba(30, 36, 50, 0.45));
+}
+
+.match-stars.is-reveal .match-star.is-lit {
+  animation: match-star-pop 360ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.match-stars.is-small {
+  gap: 3px;
+}
+
+.match-stars.is-small .match-star {
+  width: 16px;
+  height: 16px;
+}
+
+.win-stamp-wrap > .match-stars {
+  position: relative;
+  z-index: 1;
+  align-self: center;
+  margin-left: 16px;
+}
+
+.hub.is-easy-home .easy-home-steps .easy-coach-step .match-stars {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+@keyframes match-star-pop {
+  0% {
+    transform: scale(0.3);
+  }
+  60% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-stars.is-reveal .match-star.is-lit {
+    animation: none;
+  }
+}

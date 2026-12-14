@@ -401,6 +401,17 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     setProgress((current) => write({ ...current, ...applyMatchMiss(current, lineId) }))
   }, [write])
 
+  const recordMatchStars = useCallback((lineId: string, stars: StarCount) => {
+    let kept: StarCount = stars
+    setProgress((current) => {
+      const saved = current.matchStars?.[lineId]
+      kept = bestStars(saved, stars)
+      if (saved === kept) return current
+      return write({ ...current, matchStars: { ...current.matchStars, [lineId]: kept } })
+    })
+    return kept
+  }, [write])
+
   const markJarSeen = useCallback((step: number) => {
     setProgress((current) => {
       const patch = applyJarSeen(current, step)
@@ -486,6 +497,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       recordMatchMiss,
       consumeMatchExtra,
       markJarSeen,
+      recordMatchStars,
       snoozeReviews,
       markMiss,
       recordNight,
@@ -525,6 +537,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       recordMatchMiss,
       consumeMatchExtra,
       markJarSeen,
+      recordMatchStars,
       snoozeReviews,
       recordStars,
       reset,

@@ -9,7 +9,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { chromium } from '@playwright/test'
-import { SAVE_KIND } from '../src/lib/save.ts'
+import { SAVE_KIND, emptyProgress, normalizeProgress } from '../src/lib/save.ts'
+import { bestStars } from '../src/lib/stars.ts'
+import { EASY_LINE_ORDER } from '../src/easyTrail/trail/loop.ts'
 import { SAVE_SCHEMA_VERSION, STORAGE_KEY } from '../src/config/app.ts'
 import { LAMP_GLYPH_COLOR } from '../src/nightWatch/lampGlyph.ts'
 import { LAMP_ART_HALF_UNITS, LAMP_ART_UP_UNITS } from '../src/nightWatch/lampGlyphPlace.ts'
@@ -21,7 +23,7 @@ import { withPlaytest1 } from './dev-ui-playtest.mjs'
 import { lineTakeaway } from '../src/lib/successBeat.ts'
 import { SOURCE_DIG_AGAIN } from '../src/lib/sourceDig.ts'
 import { GEM_SIGHT_CUE } from '../src/lib/gemJar.ts'
-import { buildGemPuzzle } from '../src/lib/gemSearch.ts'
+import { buildGemPuzzle, matchBonusWord, matchGemWord } from '../src/lib/gemSearch.ts'
 
 const SAVE = {
   kind: SAVE_KIND,
@@ -4569,6 +4571,509 @@ export async function checkEasyMatchBoardLayout(browser, port, errors = []) {
   }
 
   for (const line of failures) errors.push(line)
+  assert.equal(failures.length, 0, failures.join('\n'))
+}
+
+const MATCH_STAR_SIZES = [
+  [360, 800],
+  [430, 932],
+]
+const MATCH_STAR_LINE = 'fg-ought'
+const MATCH_STAR_SEED = 0
+const MATCH_STAR_SETTLE_MS = 2600
+
+function matchStarSave(extra = {}) {
+  const held = EASY_LINE_ORDER.slice(0, EASY_LINE_ORDER.indexOf(MATCH_STAR_LINE))
+  const base = hintSave()
+  return {
+    ...base,
+    progress: { ...base.progress, held, easyTaught: held, easyHeld: held, taught: held, ...extra },
+  }
+}
+
+async function newMatchStarContext(browser, port, width, height, save, reducedMotion = 'no-preference') {
+  const context = await browser.newContext({
+    baseURL: `http://127.0.0.1:${port}/`,
+    viewport: { width, height },
+    deviceScaleFactor: 1,
+    isMobile: true,
+    reducedMotion,
+  })
+  await context.addInitScript(
+    ({ key, value }) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(value))
+      const real = performance.now.bind(performance)
+      let skew = 0
+      performance.now = () => real() + skew
+      window.__matchClockSkew = (ms) => {
+        skew += ms
+      }
+    },
+    { key: STORAGE_KEY, value: save },
+  )
+  return context
+}
+
+/** A straight 3-cell swipe that touches no lesson or bonus word, so it can only be a miss. */
+function missSwipePaths(puzzle) {
+  const used = new Set()
+  for (const trail of Object.values(puzzle.paths)) {
+    for (const cell of trail) used.add(`${cell.r}:${cell.c}`)
+  }
+  const size = puzzle.letters.length
+  const out = []
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+        const path = [0, 1, 2].map((i) => ({ r: r + dr * i, c: c + dc * i }))
+        if (path.some((cell) => cell.r < 0 || cell.r >= size || cell.c < 0 || cell.c >= size)) continue
+        if (path.some((cell) => used.has(`${cell.r}:${cell.c}`))) continue
+        if (matchGemWord(path, puzzle, []) || matchBonusWord(path, puzzle, [])) continue
+        out.push(path)
+      }
+    }
+  }
+  assert.ok(out.length >= 4, 'the board has a straight 3-cell swipe that can only be a miss')
+  return out
+}
+
+async function startMatchStarSampler(page) {
+  await page.evaluate((settleMs) => {
+    const state = { frames: 0, fails: [], winAt: 0, done: false, litSeq: [], starMin: 999, textCount: 0 }
+    window.__starFrames = state
+    const overlaps = (a, b) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0
+    const visible = (el) => {
+      const style = getComputedStyle(el)
+      return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0
+    }
+    const frame = () => {
+      if (state.done) return
+      const root = document.querySelector('.play.is-gem-search.is-win')
+      if (root) {
+        if (!state.winAt) state.winAt = Date.now()
+        const board = root.querySelector('.gem-board')?.getBoundingClientRect()
+        const stars = [...root.querySelectorAll('[data-match-star]')].map((el, i) => ({
+          name: `star${i + 1}`,
+          rect: el.getBoundingClientRect(),
+        }))
+        const texts = []
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const label = node.textContent.trim()
+          const el = node.parentElement
+          if (!label || !el || el.closest('.gem-board') || !visible(el)) continue
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          const rect = range.getBoundingClientRect()
+          if (rect.width < 1 || rect.height < 1) continue
+          texts.push({ name: label.slice(0, 22), rect, el })
+        }
+        state.frames += 1
+        state.textCount = Math.max(state.textCount, texts.length)
+        const lit = root.querySelectorAll('[data-match-star="lit"]').length
+        if (state.litSeq[state.litSeq.length - 1] !== lit) state.litSeq.push(lit)
+        const note = (kind, a, b) => {
+          if (state.fails.length < 8) state.fails.push(`${kind} ${a} x ${b} at ${Date.now() - state.winAt}ms`)
+        }
+        for (const star of stars) {
+          state.starMin = Math.min(state.starMin, star.rect.width, star.rect.height)
+          if (board && overlaps(star.rect, board)) note('star/board', star.name, 'board')
+          for (const text of texts) if (overlaps(star.rect, text.rect)) note('star/text', star.name, text.name)
+        }
+        for (let i = 0; i < stars.length; i += 1) {
+          for (let j = i + 1; j < stars.length; j += 1) {
+            if (overlaps(stars[i].rect, stars[j].rect)) note('star/star', stars[i].name, stars[j].name)
+          }
+        }
+        for (let i = 0; i < texts.length; i += 1) {
+          if (board && overlaps(texts[i].rect, board)) note('text/board', texts[i].name, 'board')
+          for (let j = i + 1; j < texts.length; j += 1) {
+            if (texts[i].el === texts[j].el) continue
+            if (overlaps(texts[i].rect, texts[j].rect)) note('text/text', texts[i].name, texts[j].name)
+          }
+        }
+        if (Date.now() - state.winAt > settleMs) state.done = true
+      }
+      requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  }, MATCH_STAR_SETTLE_MS)
+}
+
+async function readMatchStarEndCard(page, line) {
+  return page.evaluate(
+    ({ key, line }) => {
+      const goldTone = (value) => {
+        const re = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?/g
+        let match
+        while ((match = re.exec(value || ''))) {
+          const r = Number(match[1])
+          const g = Number(match[2])
+          const b = Number(match[3])
+          const a = match[4] === undefined ? 1 : Number(match[4])
+          if (a >= 0.3 && r > 190 && g > 140 && b < 120 && r > b + 60 && g > b + 30) return true
+        }
+        return false
+      }
+      const shown = (el) => {
+        const style = getComputedStyle(el)
+        const box = el.getBoundingClientRect()
+        return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) > 0 && box.width > 1 && box.height > 1
+      }
+      const root = document.querySelector('.play.is-gem-search.is-win')
+      const rows = [...document.querySelectorAll('[data-match-stars]')]
+      const row = root?.querySelector('[data-match-stars]') ?? null
+      const goldNames = []
+      for (const el of document.body.querySelectorAll('*')) {
+        if (el.closest('.gem-board') || !shown(el)) continue
+        const style = getComputedStyle(el)
+        const paint = [style.backgroundColor, style.backgroundImage, style.boxShadow, style.filter, style.fill, style.stroke]
+        if (paint.some(goldTone)) {
+          const cls = String(el.getAttribute('class') || '').split(/\s+/).filter(Boolean).slice(0, 4).join('.')
+          goldNames.push(`${el.tagName.toLowerCase()}.${cls}`)
+        }
+      }
+      const starGold = row
+        ? [row, ...row.querySelectorAll('*')].filter((el) => {
+            const style = getComputedStyle(el)
+            return [
+              style.backgroundColor, style.backgroundImage, style.boxShadow, style.filter, style.fill, style.stroke,
+              style.color, style.borderTopColor, style.borderBottomColor, style.outlineColor,
+            ].some(goldTone)
+          }).length
+        : -1
+      const taps = row ? [...row.querySelectorAll('button, a, [role="button"], [tabindex], input')] : []
+      const tapMin = taps.length
+        ? Math.min(...taps.flatMap((el) => [el.getBoundingClientRect().width, el.getBoundingClientRect().height]))
+        : null
+      const dock = [...document.querySelectorAll('.play.is-gem-search.is-win .cta-dock .btn')]
+      const dockMin = dock.length
+        ? Math.min(...dock.flatMap((el) => [el.getBoundingClientRect().width, el.getBoundingClientRect().height]))
+        : 0
+      let saved = null
+      try {
+        saved = JSON.parse(localStorage.getItem(key) || '{}').progress?.matchStars?.[line] ?? null
+      } catch {
+        saved = null
+      }
+      return {
+        rows: rows.length,
+        rowsInCard: root ? root.querySelectorAll('[data-match-stars]').length : 0,
+        count: row ? Number(row.getAttribute('data-match-stars')) : -1,
+        litAttr: row ? Number(row.getAttribute('data-lit')) : -1,
+        lit: root ? root.querySelectorAll('[data-match-star="lit"]').length : -1,
+        slots: root ? root.querySelectorAll('[data-match-star]').length : -1,
+        quiet: row
+          ? row.getAttribute('aria-hidden') === 'true' &&
+            !row.hasAttribute('aria-label') &&
+            !row.hasAttribute('title') &&
+            row.querySelectorAll('[aria-label], [title], title, desc, text').length === 0 &&
+            row.textContent.trim() === ''
+          : false,
+        starPx: root ? Math.min(...[...root.querySelectorAll('[data-match-star]')].map((el) => el.getBoundingClientRect().width)) : 0,
+        tapCount: taps.length,
+        tapMin,
+        dockMin,
+        gold: goldNames,
+        starGold,
+        animation: row ? getComputedStyle(row.querySelector('[data-match-star="lit"]') ?? row).animationName : 'none',
+        saved,
+      }
+    },
+    { key: STORAGE_KEY, line },
+  )
+}
+
+async function playMatchStarRun(page, spec) {
+  const { misses = 0, slow = false } = spec
+  const puzzle = buildGemPuzzle(MATCH_STAR_LINE, spec.round)
+  const { MATCH_PAR_MS } = await import('../src/lib/matchStars.ts').catch(() => ({ MATCH_PAR_MS: 90000 }))
+  await page.locator('.gem-board').waitFor()
+  const letters = await page.evaluate(() => {
+    const out = []
+    for (const cell of document.querySelectorAll('[data-gem-cell]')) {
+      const r = Number(cell.getAttribute('data-r'))
+      const c = Number(cell.getAttribute('data-c'))
+      out[r] ??= []
+      out[r][c] = cell.textContent.trim()
+    }
+    return out.map((row) => row.join(''))
+  })
+  assert.deepEqual(letters, puzzle.letters.map((row) => row.join('')), `${spec.name} board is the deal for round ${spec.round}`)
+  await startMatchStarSampler(page)
+  const misspaths = misses > 0 ? missSwipePaths(puzzle) : []
+  for (let i = 0; i < misses; i += 1) {
+    await dragGemWord(page, misspaths[(i * 7) % misspaths.length])
+    await page.locator('.miss-banner').waitFor({ timeout: 3000 })
+    await page.waitForTimeout(520)
+  }
+  for (const [index, word] of puzzle.words.entries()) {
+    const path = gemPathForWord(puzzle.letters, word.text)
+    assert.ok(path, `${word.text} is on the ${MATCH_STAR_LINE} board`)
+    if (slow && index === puzzle.words.length - 1) await page.evaluate((ms) => window.__matchClockSkew(ms), MATCH_PAR_MS + 1000)
+    await dragGemWord(page, path)
+    await page.waitForTimeout(250)
+  }
+  await page.waitForFunction(() => window.__starFrames?.done === true, null, { timeout: 25000 })
+  const frames = await page.evaluate(() => window.__starFrames)
+  return { frames, end: await readMatchStarEndCard(page, MATCH_STAR_LINE) }
+}
+
+async function readMatchHomeTile(page) {
+  return page.evaluate(() => {
+    const tile = document.querySelector('.easy-home-steps li:nth-child(2)')
+    const rows = tile ? [...tile.querySelectorAll('[data-match-stars]')] : []
+    return {
+      tileRows: rows.length,
+      pageRows: document.querySelectorAll('[data-match-stars]').length,
+      lit: rows[0] ? rows[0].querySelectorAll('[data-match-star="lit"]').length : -1,
+      count: rows[0] ? Number(rows[0].getAttribute('data-match-stars')) : -1,
+      quiet: rows[0]
+        ? rows[0].getAttribute('aria-hidden') === 'true' &&
+          !rows[0].hasAttribute('aria-label') &&
+          rows[0].textContent.trim() === ''
+        : false,
+      starMin: rows[0] ? Math.min(...[...rows[0].querySelectorAll('[data-match-star]')].map((el) => el.getBoundingClientRect().width)) : 0,
+      label: (tile?.querySelector('.easy-coach-step')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    }
+  })
+}
+
+/**
+ * Pure star thresholds. One named par constant, no tolerance bands: par itself is 3 stars,
+ * one millisecond over is 2. Also the save side: normalize keeps only 1-3, and a saved best only rises.
+ */
+export async function checkMatchStarsThresholds(errors = []) {
+  const failures = []
+  const fail = (line) => {
+    failures.push(line)
+    console.log(line)
+    errors.push(line)
+  }
+  let mod = null
+  try {
+    mod = await import('../src/lib/matchStars.ts')
+  } catch (error) {
+    fail(`checkMatchStarsThresholds fail src/lib/matchStars.ts is missing: ${String(error).split('\n')[0]}`)
+  }
+  if (mod) {
+    const { MATCH_PAR_MS, matchStars } = mod
+    if (!Number.isInteger(MATCH_PAR_MS) || !(MATCH_PAR_MS > 0)) fail(`checkMatchStarsThresholds fail MATCH_PAR_MS is not a positive whole number: ${MATCH_PAR_MS}`)
+    if (typeof matchStars !== 'function') fail('checkMatchStarsThresholds fail matchStars is not exported')
+    if (Number.isInteger(MATCH_PAR_MS) && typeof matchStars === 'function') {
+      const rows = [
+        ['finish, 3 misses', 3, 1, 1],
+        ['finish, 3 misses, fast', 3, MATCH_PAR_MS, 1],
+        ['finish, 9 misses', 9, 0, 1],
+        ['2 misses', 2, 1, 2],
+        ['2 misses at par', 2, MATCH_PAR_MS, 2],
+        ['2 misses past par', 2, MATCH_PAR_MS + 1, 2],
+        ['1 miss under par', 1, MATCH_PAR_MS - 1, 2],
+        ['1 miss way under par', 1, 1, 2],
+        ['0 misses at par exactly', 0, MATCH_PAR_MS, 3],
+        ['0 misses one under par', 0, MATCH_PAR_MS - 1, 3],
+        ['0 misses instant', 0, 0, 3],
+        ['0 misses one past par', 0, MATCH_PAR_MS + 1, 2],
+        ['0 misses far past par', 0, MATCH_PAR_MS * 10, 2],
+      ]
+      for (const [name, misses, elapsed, want] of rows) {
+        const got = matchStars(misses, elapsed)
+        if (got !== want) fail(`checkMatchStarsThresholds fail ${name}: misses=${misses} elapsed=${elapsed} got=${got} want=${want}`)
+      }
+      const source = readFileSync(new URL('../src/lib/matchStars.ts', import.meta.url), 'utf8')
+      const declared = source.match(/export const MATCH_PAR_MS\b/g) ?? []
+      if (declared.length !== 1) fail(`checkMatchStarsThresholds fail MATCH_PAR_MS is declared ${declared.length} times in matchStars.ts`)
+      const play = readFileSync(new URL('../src/components/challenges/GemSearchPlay.tsx', import.meta.url), 'utf8')
+      if (!/from '\.\.\/\.\.\/lib\/matchStars'/.test(play)) fail('checkMatchStarsThresholds fail GemSearchPlay does not score through lib/matchStars')
+      if (/\b90_?000\b/.test(play)) fail('checkMatchStarsThresholds fail GemSearchPlay carries its own par number')
+    }
+  }
+  const kept = normalizeProgress({ ...emptyProgress(), matchStars: { [MATCH_STAR_LINE]: 3, odd: 7, zero: 0, two: 2 } })
+  if (JSON.stringify(Object.entries(kept.matchStars ?? {}).sort()) !== JSON.stringify([[MATCH_STAR_LINE, 3], ['two', 2]])) {
+    fail(`checkMatchStarsThresholds fail save keeps ${JSON.stringify(kept.matchStars ?? null)}, want only the 1-3 entries`)
+  }
+  if (normalizeProgress({ ...emptyProgress() }).matchStars !== undefined) fail('checkMatchStarsThresholds fail an empty save grew a matchStars map')
+  const raise = [
+    [undefined, 2, 2],
+    [1, 3, 3],
+    [3, 1, 3],
+    [2, 2, 2],
+  ]
+  for (const [saved, next, want] of raise) {
+    const got = bestStars(saved, next)
+    if (got !== want) fail(`checkMatchStarsThresholds fail best stars saved=${saved} next=${next} got=${got} want=${want}`)
+  }
+  if (failures.length === 0) {
+    console.log(`checkMatchStarsThresholds ok par=${mod.MATCH_PAR_MS} rows=13 save=1-3-only raiseOnly=4`)
+  }
+  assert.equal(failures.length, 0, failures.join('\n'))
+}
+
+/**
+ * Easy Match end card at 360x800 and 430x932. A scripted run finishes the board; the card has exactly one star
+ * row with the right filled count, no new words, silver stars beside exactly one gold button, and no star
+ * or end-card text rect overlaps the board or another rect on any frame of the pop. A saved best only rises.
+ */
+export async function checkEasyMatchStars(browser, port, errors = []) {
+  const failures = []
+  const fail = (line) => {
+    failures.push(line)
+    console.log(line)
+    errors.push(line)
+  }
+  for (const [width, height] of MATCH_STAR_SIZES) {
+    const tag = `${width}x${height}`
+    const full = width === 360
+    const plan = full
+      ? [
+          { name: 'three-misses', misses: 3, slow: false, want: 1 },
+          { name: 'perfect', misses: 0, slow: false, want: 3 },
+          { name: 'past-par', misses: 0, slow: true, want: 2 },
+          { name: 'one-miss', misses: 1, slow: false, want: 2 },
+        ]
+      : [
+          { name: 'perfect', misses: 0, slow: false, want: 3 },
+          { name: 'past-par', misses: 0, slow: true, want: 2 },
+        ]
+    const context = await newMatchStarContext(browser, port, width, height, matchStarSave())
+    const page = await context.newPage()
+    page.on('pageerror', (error) => errors.push(`easy-match-stars ${tag} ${error}`))
+    let best = 0
+    try {
+      await page.goto(withPlaytest1(`/?gemSeed=${MATCH_STAR_SEED}`))
+      await page.getByRole('main', { name: 'Home' }).waitFor()
+      await page.locator('.easy-home-steps li:nth-child(2) .easy-coach-step').click()
+      for (const [index, spec] of plan.entries()) {
+        const run = await playMatchStarRun(page, { ...spec, round: MATCH_STAR_SEED + index })
+        const { frames, end } = run
+        const label = `${tag} run=${spec.name}`
+        best = Math.max(best, spec.want)
+        const bad = []
+        if (end.rows !== 1) bad.push(`star rows on the page ${end.rows}, want exactly 1`)
+        if (end.rowsInCard !== 1) bad.push(`star rows on the end card ${end.rowsInCard}, want exactly 1`)
+        if (end.slots !== 3) bad.push(`star slots ${end.slots}, want 3`)
+        if (end.lit !== spec.want) bad.push(`filled stars ${end.lit}, want ${spec.want}`)
+        if (end.count !== spec.want || end.litAttr !== spec.want) bad.push(`row says ${end.count}/${end.litAttr}, want ${spec.want}`)
+        if (!end.quiet) bad.push('star row carries words, a label or a tooltip')
+        if (end.tapCount > 0 && !(end.tapMin >= 44)) bad.push(`star tap target ${end.tapMin}px, want 44`)
+        if (!(end.dockMin >= 44)) bad.push(`end card button ${end.dockMin}px, want 44`)
+        if (end.gold.length !== 1 || !/btn\.primary/.test(end.gold[0] ?? '')) bad.push(`gold elements ${end.gold.length}: ${end.gold.join(' | ')}, want exactly the Lock In next button`)
+        if (end.starGold !== 0) bad.push(`gold paint on the stars ${end.starGold}`)
+        if (end.saved !== best) bad.push(`saved best ${end.saved}, want ${best}`)
+        if (frames.frames < 20) bad.push(`only ${frames.frames} frames sampled`)
+        if (frames.fails.length) bad.push(`overlap ${frames.fails.join('; ')}`)
+        const steps = frames.litSeq.join('>')
+        const wantSteps = Array.from({ length: spec.want + 1 }, (_, n) => n).join('>')
+        if (steps !== wantSteps) bad.push(`stars popped ${steps}, want one at a time ${wantSteps}`)
+        if (!(end.starPx >= 24)) bad.push(`star size at rest ${end.starPx}px, want 24 or more`)
+        if (bad.length) fail(`checkEasyMatchStars fail ${label} ${bad.join(' ; ')}`)
+        else {
+          console.log(
+            `checkEasyMatchStars ok ${label} stars=${spec.want} rows=${end.rows} filled=${end.lit} pop=${steps} frames=${frames.frames} texts=${frames.textCount} overlaps=0 gold=${end.gold.length} starGold=${end.starGold} starPx=${Math.round(end.starPx)} tapMin=${end.tapMin ?? 'none'} dockMin=${Math.round(end.dockMin)} saved=${end.saved}`,
+          )
+        }
+        if (index < plan.length - 1) {
+          await page.locator('[data-match-again]').click()
+          await page.locator('.gem-board').waitFor()
+          await page.waitForFunction(() => !document.querySelector('.play.is-gem-search.is-win'))
+        }
+      }
+      await page.locator('.play.is-gem-search.is-win .cta-dock').getByRole('button', { name: EASY.home, exact: true }).click()
+      await page.getByRole('main', { name: 'Home' }).waitFor()
+      for (const phase of ['home', 'reload']) {
+        if (phase === 'reload') {
+          await page.reload()
+          await page.getByRole('main', { name: 'Home' }).waitFor()
+        }
+        const tile = await readMatchHomeTile(page)
+        const wrong = []
+        if (tile.tileRows !== 1) wrong.push(`tile star rows ${tile.tileRows}, want exactly 1`)
+        if (tile.pageRows !== 1) wrong.push(`page star rows ${tile.pageRows}, want exactly 1`)
+        if (tile.lit !== best || tile.count !== best) wrong.push(`tile stars ${tile.lit}/${tile.count}, want best ${best}`)
+        if (!tile.quiet) wrong.push('tile star row carries words or a label')
+        if (wrong.length) fail(`checkEasyMatchStars fail ${tag} ${phase} ${wrong.join(' ; ')}`)
+        else console.log(`checkEasyMatchStars ok ${tag} ${phase} best=${best} tileRows=${tile.tileRows} pageRows=${tile.pageRows} label=${JSON.stringify(tile.label)}`)
+      }
+    } catch (error) {
+      fail(`checkEasyMatchStars fail ${tag} ${String(error).split('\n').slice(0, 3).join(' / ')}`)
+    }
+    await context.close()
+  }
+
+  const reduced = await newMatchStarContext(browser, port, 360, 800, matchStarSave(), 'reduce')
+  const reducedPage = await reduced.newPage()
+  reducedPage.on('pageerror', (error) => errors.push(`easy-match-stars reduced ${error}`))
+  try {
+    await reducedPage.goto(withPlaytest1(`/?gemSeed=${MATCH_STAR_SEED}`))
+    await reducedPage.getByRole('main', { name: 'Home' }).waitFor()
+    await reducedPage.locator('.easy-home-steps li:nth-child(2) .easy-coach-step').click()
+    const run = await playMatchStarRun(reducedPage, { name: 'reduced', misses: 0, slow: false, round: MATCH_STAR_SEED })
+    const bad = []
+    if (run.end.rows !== 1 || run.end.lit !== 3) bad.push(`rows ${run.end.rows} filled ${run.end.lit}, want 1 and 3`)
+    if (run.end.animation !== 'none') bad.push(`star still animates (${run.end.animation}) with reduced motion`)
+    if (run.frames.litSeq.length > 2 || run.frames.litSeq[run.frames.litSeq.length - 1] !== 3) bad.push(`stars did not show at once: ${run.frames.litSeq.join('>')}`)
+    if (run.frames.fails.length) bad.push(`overlap ${run.frames.fails.join('; ')}`)
+    if (bad.length) fail(`checkEasyMatchStars fail reduced-motion 360x800 ${bad.join(' ; ')}`)
+    else console.log(`checkEasyMatchStars ok reduced-motion 360x800 filled=${run.end.lit} animation=${run.end.animation} pop=${run.frames.litSeq.join('>')}`)
+  } catch (error) {
+    fail(`checkEasyMatchStars fail reduced-motion 360x800 ${String(error).split('\n').slice(0, 3).join(' / ')}`)
+  }
+  await reduced.close()
+  assert.equal(failures.length, 0, failures.join('\n'))
+}
+
+/** The Home Match tile shows the saved best stars after a reload: one star row, on that tile only. */
+export async function checkEasyMatchHomeStars(browser, port, errors = []) {
+  const failures = []
+  const fail = (line) => {
+    failures.push(line)
+    console.log(line)
+    errors.push(line)
+  }
+  for (const [width, height] of MATCH_STAR_SIZES) {
+    const tag = `${width}x${height}`
+    for (const best of [2, 3]) {
+      const context = await newMatchStarContext(browser, port, width, height, matchStarSave({ matchStars: { [MATCH_STAR_LINE]: best } }))
+      const page = await context.newPage()
+      page.on('pageerror', (error) => errors.push(`easy-match-home-stars ${tag} ${error}`))
+      try {
+        await page.goto(withPlaytest1('/'))
+        await page.getByRole('main', { name: 'Home' }).waitFor()
+        for (const phase of ['open', 'reload']) {
+          if (phase === 'reload') {
+            await page.reload()
+            await page.getByRole('main', { name: 'Home' }).waitFor()
+          }
+          const tile = await readMatchHomeTile(page)
+          const wrong = []
+          if (tile.tileRows !== 1) wrong.push(`tile star rows ${tile.tileRows}, want exactly 1`)
+          if (tile.pageRows !== 1) wrong.push(`page star rows ${tile.pageRows}, want exactly 1`)
+          if (tile.lit !== best || tile.count !== best) wrong.push(`tile stars ${tile.lit}/${tile.count}, want ${best}`)
+          if (!tile.quiet) wrong.push('tile star row carries words or a label')
+          if (!(tile.starMin >= 13)) wrong.push(`tile star ${tile.starMin}px`)
+          if (wrong.length) fail(`checkEasyMatchHomeStars fail ${tag} best=${best} ${phase} ${wrong.join(' ; ')}`)
+          else console.log(`checkEasyMatchHomeStars ok ${tag} best=${best} ${phase} tileRows=${tile.tileRows} pageRows=${tile.pageRows} filled=${tile.lit} starPx=${tile.starMin}`)
+        }
+      } catch (error) {
+        fail(`checkEasyMatchHomeStars fail ${tag} best=${best} ${String(error).split('\n').slice(0, 3).join(' / ')}`)
+      }
+      await context.close()
+    }
+    const bare = await newMatchStarContext(browser, port, width, height, matchStarSave())
+    const barePage = await bare.newPage()
+    try {
+      await barePage.goto(withPlaytest1('/'))
+      await barePage.getByRole('main', { name: 'Home' }).waitFor()
+      const tile = await readMatchHomeTile(barePage)
+      if (tile.pageRows !== 0) fail(`checkEasyMatchHomeStars fail ${tag} no saved stars but the page shows ${tile.pageRows} star rows`)
+      else console.log(`checkEasyMatchHomeStars ok ${tag} unplayed pageRows=0`)
+    } catch (error) {
+      fail(`checkEasyMatchHomeStars fail ${tag} unplayed ${String(error).split('\n').slice(0, 3).join(' / ')}`)
+    }
+    await bare.close()
+  }
   assert.equal(failures.length, 0, failures.join('\n'))
 }
 
@@ -13640,6 +14145,13 @@ export async function checkPhoneFixes() {
       assert.equal(errors.join('\n'), '', 'easy match board layout nights stay free of console errors')
       return
     }
+    if (process.env.EASY_MATCH_STARS_ONLY === '1') {
+      await checkMatchStarsThresholds(errors)
+      await checkEasyMatchStars(browser, port, errors)
+      await checkEasyMatchHomeStars(browser, port, errors)
+      assert.equal(errors.join('\n'), '', 'easy match stars nights stay free of console errors')
+      return
+    }
     if (process.env.NW_TABLET_BEGIN_ONLY === '1') {
       await checkTabletBeginGold(browser, port, errors)
       assert.equal(errors.join('\n'), '', '1.4.577 tablet Begin nights stay free of console errors')
@@ -13759,6 +14271,9 @@ export async function checkPhoneFixes() {
     await checkEasyOneGold(browser, port, errors)
     await checkGemHintSlot(browser, port, errors)
     await checkEasyMatchBoardLayout(browser, port, errors)
+    await checkMatchStarsThresholds(errors)
+    await checkEasyMatchStars(browser, port, errors)
+    await checkEasyMatchHomeStars(browser, port, errors)
     await checkTabletBeginGold(browser, port, errors)
     await checkNightRun905(browser, port, errors)
     await checkLampGlyph(browser, port, errors)
@@ -13959,7 +14474,7 @@ export async function checkPhoneFixes() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   await checkPhoneFixes()
-  const scoped = ['NW_LEAK_ONLY', 'NW_GLYPH_ONLY', 'NW_MAP_NOTE_ONLY', 'NW_LABEL_ONLY', 'NW_COMPACT_ONLY', 'GEM_HINT_ONLY', 'EASY_MATCH_BOARD_ONLY', 'NW_TABLET_BEGIN_ONLY', 'NW_OFFTOP_ONLY', 'NW_DOCK_GOLD_ONLY', 'EASY_ONE_GOLD_ONLY', 'NW_TYPE_LABEL_ONLY', 'NW_MAP05_RING_ONLY', 'NW_PLANT_IGNITE_ONLY', 'NW_ROUND_CHEER_ONLY', 'NW_WAVE_SURVIVED_ONLY', 'NW_PLANT_NO_CARD_ONLY', 'NW_LAMP_MOVE_ONLY', 'NW_CANDLE_NAME_ONLY', 'NW_PLANT_RING_ONCE_ONLY', 'GEM_SIGHT_CUE_ONLY', 'NW_SPEND_ON_SCREEN_ONLY', 'NW_LOVE_CHIP_ONLY', 'NW_UNLOCK_TOAST_ONLY', 'NW_WAVE_BANNER_RAIL_ONLY', 'NW_LAMP_STACK_ONLY', 'EASY_WIN_PRAISE_ONLY', 'DIG_WIN_READABLE_ONLY'].some((name) => process.env[name] === '1')
+  const scoped = ['NW_LEAK_ONLY', 'NW_GLYPH_ONLY', 'NW_MAP_NOTE_ONLY', 'NW_LABEL_ONLY', 'NW_COMPACT_ONLY', 'GEM_HINT_ONLY', 'EASY_MATCH_BOARD_ONLY', 'EASY_MATCH_STARS_ONLY', 'NW_TABLET_BEGIN_ONLY', 'NW_OFFTOP_ONLY', 'NW_DOCK_GOLD_ONLY', 'EASY_ONE_GOLD_ONLY', 'NW_TYPE_LABEL_ONLY', 'NW_MAP05_RING_ONLY', 'NW_PLANT_IGNITE_ONLY', 'NW_ROUND_CHEER_ONLY', 'NW_WAVE_SURVIVED_ONLY', 'NW_PLANT_NO_CARD_ONLY', 'NW_LAMP_MOVE_ONLY', 'NW_CANDLE_NAME_ONLY', 'NW_PLANT_RING_ONCE_ONLY', 'GEM_SIGHT_CUE_ONLY', 'NW_SPEND_ON_SCREEN_ONLY', 'NW_LOVE_CHIP_ONLY', 'NW_UNLOCK_TOAST_ONLY', 'NW_WAVE_BANNER_RAIL_ONLY', 'NW_LAMP_STACK_ONLY', 'EASY_WIN_PRAISE_ONLY', 'DIG_WIN_READABLE_ONLY'].some((name) => process.env[name] === '1')
   if (!scoped) {
     // 1.4.567 (#843): the City scans job runs this file, so the Lock In check rides along. A miss fails the job.
     await import('./check-lockin-843.mjs')

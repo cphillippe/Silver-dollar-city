@@ -1,14 +1,17 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { BURST_SPARKS, GEM_BURST } from '../../lib/juice'
 
 export function WinBurst({
   play,
   stamp = 'Locked!',
   frame,
+  aside,
 }: {
   play: boolean
   stamp?: string
   frame?: string
+  /** Icon-only mark that sits beside the stamp and adds no height. */
+  aside?: ReactNode
 }) {
   if (!play) return null
   return (
@@ -20,6 +23,7 @@ export function WinBurst({
           <img className="win-stamp-frame" src={frame} alt="" draggable={false} />
         ) : null}
         <strong className="win-stamp is-badge">{stamp}</strong>
+        {aside}
       </span>
       {BURST_SPARKS.map((i) => (
         <span

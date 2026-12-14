@@ -503,6 +503,8 @@ export interface ProgressApi {
   recordMatchMiss: (lineId: string) => void
   consumeMatchExtra: (lineId: string) => void
   markJarSeen: (step: number) => void
+  /** Keep the best Easy Match stars for a lesson. Never lowers a saved best. */
+  recordMatchStars: (lineId: string, stars: StarCount) => StarCount
   snoozeReviews: (ids: string[], today: string) => void
   markMiss: (challengeId: string) => void
   recordNight: (dateKey: string, farHills?: boolean) => void
