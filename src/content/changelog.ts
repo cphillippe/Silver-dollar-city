@@ -28,6 +28,15 @@ export function playerVisibleChangeTitle(title: string): string | null {
 
 export const CHANGELOG: ChangeNote[] = [
   {
+    version: '1.4.607',
+    title: 'Behind the scenes: Easy Match star finish',
+    when: '2026-12-14',
+    items: [
+      'Easy Match shows 1 to 3 stars on the end card and on the Home Match tile. Hard stays the same.',
+      'Refs #1037.',
+    ],
+  },
+  {
     version: '1.4.606',
     title: 'Easy Match board fits your phone',
     when: '2026-12-06',
