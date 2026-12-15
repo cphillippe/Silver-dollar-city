@@ -376,6 +376,11 @@ export interface ProgressState {
    * Optional; absent means not yet. Schema stays 1.
    */
   matchSightCueSeen?: boolean
+  /**
+   * Best Easy Match finish per lesson, 1 to 3 stars. Only ever goes up. Separate from
+   * `stars`, which is the Journal memory mark. Optional; absent means none. Schema stays 1.
+   */
+  matchStars?: Record<string, StarCount>
 }
 
 export type View =

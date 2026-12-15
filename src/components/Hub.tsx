@@ -42,6 +42,7 @@ import { easyNightWatchOnHome, easyReadIsHomeGold, easyReadMarkedTomorrow, noteE
 import { isPlayBuild } from '../config/playBuild'
 import { playtestUrlAllowed } from '../lib/nightWatchDebug'
 import { FoundersGiftLine } from './FoundersGift'
+import { MatchStars } from './MatchStars'
 
 interface HubProps {
   onNavigate: (view: View) => void
@@ -94,6 +95,7 @@ export function Hub({ onNavigate, openPlot }: HubProps) {
     const matchReady = easyMatchReady(progress)
     const focus = easyHomeFocus(progress)
     const loopId = easyLoopLine(progress)
+    const loopStars = progress.matchStars?.[loopId] ?? 0
     const roadDone =
       easyLineHeld(progress, loopId) ||
       (progress.easyTaught ?? []).includes(loopId) ||
@@ -258,6 +260,7 @@ export function Hub({ onNavigate, openPlot }: HubProps) {
                           : storyPlayFor(loopId) === 'panel-blast'
                             ? EASY.findWords
                             : EASY.matchCta}
+                {loopStars ? <MatchStars count={loopStars} small /> : null}
               </button>
               <button
                 type="button"

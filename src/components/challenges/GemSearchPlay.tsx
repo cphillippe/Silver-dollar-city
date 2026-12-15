@@ -27,6 +27,9 @@ import { MATCH_DOCK_JUICE_POINTS } from '../../lib/matchBonus'
 import { GEM_SIGHT_CUE, skillBonusPoints, skillsFor } from '../../lib/gemJar'
 import { gemBonusBeat, matchClearBeat } from '../../lib/successBeat'
 import { MatchTakeaway } from '../HeldTriad'
+import { MatchStars } from '../MatchStars'
+import { matchStars } from '../../lib/matchStars'
+import type { StarCount } from '../../lib/stars'
 import { storyPanelsFor, type StoryPanel } from '../../lib/storyPanels'
 import { GEM_BURST, playGemPop, prefersReducedMotion } from '../../lib/juice'
 import { useProgress } from '../../store/progress'
@@ -90,6 +93,7 @@ export function GemSearchPlay({ lineId, beats, onMiss, onClear, onEasyStop }: Ge
     recordMatchDockJuice,
     recordMatchFind,
     recordMatchMiss,
+    recordMatchStars,
     markJarSeen,
     markMatchSightCueSeen,
   } = useProgress()
@@ -128,6 +132,9 @@ export function GemSearchPlay({ lineId, beats, onMiss, onClear, onEasyStop }: Ge
   const [sightKeys, setSightKeys] = useState<string[]>([])
   const [sightCue, setSightCue] = useState(false)
   const boardPts = useRef(0)
+  const missCount = useRef(0)
+  const startedAt = useRef<number | null>(null)
+  const [starsEarned, setStarsEarned] = useState<StarCount | null>(null)
   const jarSkills = useMemo(() => (easy ? skillsFor(jarBefore) : []), [easy, jarBefore])
   const [status, setStatus] = useState<'play' | 'ok'>('play')
   const [winStamp, setWinStamp] = useState(false)
@@ -203,6 +210,9 @@ export function GemSearchPlay({ lineId, beats, onMiss, onClear, onEasyStop }: Ge
     setSightCue(false)
     setJarBefore(lifetimeRef.current)
     boardPts.current = 0
+    missCount.current = 0
+    startedAt.current = null
+    setStarsEarned(null)
     comboRef.current = 0
     setStatus('play')
     setWinStamp(false)
@@ -443,6 +453,12 @@ export function GemSearchPlay({ lineId, beats, onMiss, onClear, onEasyStop }: Ge
   }
 
   function finishBoard() {
+    if (easy) {
+      const elapsed = startedAt.current == null ? 0 : performance.now() - startedAt.current
+      const earned = matchStars(missCount.current, elapsed)
+      setStarsEarned(earned)
+      recordMatchStars(lineId, earned)
+    }
     if (!cleared.current) {
       cleared.current = true
       onClear?.()
@@ -537,6 +553,7 @@ export function GemSearchPlay({ lineId, beats, onMiss, onClear, onEasyStop }: Ge
     playGemPop('miss')
     comboRef.current = 0
     const count = misses + 1
+    missCount.current += 1
     setMisses(count)
     onMiss()
     const straight = isStraightPath(line)
@@ -595,6 +612,7 @@ export function GemSearchPlay({ lineId, beats, onMiss, onClear, onEasyStop }: Ge
     event.stopPropagation()
     // A lost pointerup (sheet ate it) used to latch drag and swallow the next swipe.
     if (drag.current) endDrag()
+    if (startedAt.current == null) startedAt.current = performance.now()
     drag.current = true
     dragPointerId.current = event.pointerId
     boardPointer.current = event.currentTarget
@@ -1065,7 +1083,11 @@ export function GemSearchPlay({ lineId, beats, onMiss, onClear, onEasyStop }: Ge
       </div>
       {status === 'ok' ? (
         <>
-          <WinBurst play={winStamp} stamp={EASY.matchWin} />
+          <WinBurst
+            play={winStamp}
+            stamp={EASY.matchWin}
+            aside={easy && starsEarned ? <MatchStars count={starsEarned} reveal /> : undefined}
+          />
           <MatchTakeaway lineId={lineId} title={sameFace ? lociStamp.ideaShort : clearBeat.title} />
           <div className="cta-dock">
             <button

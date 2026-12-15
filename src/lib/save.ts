@@ -367,6 +367,8 @@ export function normalizeProgress(parsed: Partial<ProgressState> | ProgressState
   }
   if (parsed.foundersGiftSeen === true) base.foundersGiftSeen = true
   if (parsed.matchSightCueSeen === true) base.matchSightCueSeen = true
+  const matchStars = asStarMap(parsed.matchStars)
+  if (Object.keys(matchStars).length > 0) base.matchStars = matchStars
   base.memory = migrateMemory({ ...base, memory: parsed.memory ?? {} })
   base.cityBuilt =
     parsed.cityBuilt === undefined
