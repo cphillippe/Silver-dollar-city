@@ -1950,7 +1950,6 @@ assert.match(
 
 
 
-
 assert.equal(APP_VERSION, '1.4.608')
 
 // 1.4.608: Night Run Quest mode. Phone and desktop stay the same.
@@ -19416,7 +19415,7 @@ console.log('check-city: ok')
     /versionName appVersion/,
     '1.4.333 Android versionName follows package.json',
   )
-  assert.ok(CHANGELOG.some((note) => note.version === '1.4.333'), '1.4.333 row stays (no longer CHANGELOG[21] after 1.4.334)')
+  assert.ok(CHANGELOG.some((note) => note.version === '1.4.333'), '1.4.333 row stays (no longer CHANGELOG[20] after 1.4.334)')
   const items333 = latestChange('1.4.333').items.join('\n')
   assert.match(latestChange('1.4.333').title, /Match/)
   assert.match(items333, /Fixes #476/)
