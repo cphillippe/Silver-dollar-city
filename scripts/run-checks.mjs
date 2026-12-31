@@ -48,6 +48,7 @@ const SCOPES = {
       'check-founders-lamp.mjs',
       'check-launch-809.mjs',
       'check-share-card.mjs',
+      'check-quest-vr.mjs',
     ],
   },
   // Save / progress / learning / dates — no arcade or city mega-check

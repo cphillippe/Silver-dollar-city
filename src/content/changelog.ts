@@ -28,6 +28,15 @@ export function playerVisibleChangeTitle(title: string): string | null {
 
 export const CHANGELOG: ChangeNote[] = [
   {
+    version: '1.4.608',
+    title: 'Night Run Quest mode',
+    when: '2026-12-31',
+    items: [
+      'On a Meta Quest, Night Run can be played in VR. Phone and desktop stay the same.',
+      'Hard stays the same.',
+    ],
+  },
+  {
     version: '1.4.607',
     title: 'Behind the scenes: Easy Match star finish',
     when: '2026-12-14',

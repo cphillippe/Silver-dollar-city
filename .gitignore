@@ -26,4 +26,5 @@ android/**/build
 *.p8
 *.mobileprovision
 *.apk
+/night-run-quest-pwa/
 
