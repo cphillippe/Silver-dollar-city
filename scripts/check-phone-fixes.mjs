@@ -5533,35 +5533,38 @@ const EASY_GOLD_BASE_1579 = {
   '375x667 home-after-l1': { '3 Lock In': { x: 250, y: 584.1, w: 113, h: 48 } },
   // 1.4.596: y re-pinned from CI run 45026157592 (checkEasyOneGold rect lines); x/w unchanged.
   // 1.4.598 What's new row (wave banner): re-pinned from CI run 45329274078.
+  // 1.4.608 What's new row (Night Run Quest mode): y re-pinned, x/w/h unchanged.
   '375x667 settings-more': {
     'Open Profile': { x: 41, y: 1406.5, w: 130, h: 52 },
-    Candy: { x: 41, y: 1834.4, w: 84, h: 52 },
-    'Dusk town': { x: 133, y: 1834.4, w: 112, h: 52 },
-    'Clean parchment': { x: 41, y: 1894.4, w: 162, h: 52 },
-    'Export JSON': { x: 41, y: 2197.7, w: 132, h: 52 },
-    'Import pasted save': { x: 41, y: 2443.5, w: 176, h: 52 },
+    Candy: { x: 41, y: 1789.7, w: 84, h: 52 },
+    'Dusk town': { x: 133, y: 1789.7, w: 112, h: 52 },
+    'Clean parchment': { x: 41, y: 1849.7, w: 162, h: 52 },
+    'Export JSON': { x: 41, y: 2153, w: 132, h: 52 },
+    'Import pasted save': { x: 41, y: 2398.9, w: 176, h: 52 },
   },
   '390x844 home-first': { '2 Help': { x: 136, y: 738, w: 118, h: 48 } },
   '390x844 home-after-l1': { '3 Lock In': { x: 260, y: 761.1, w: 118, h: 48 } },
   // 1.4.598 What's new row (wave banner): re-pinned from CI run 45342239039 (Import y=2420.1).
+  // 1.4.608 What's new row (Night Run Quest mode): y re-pinned, x/w/h unchanged.
   '390x844 settings-more': {
     'Open Profile': { x: 41, y: 1407.9, w: 130, h: 52 },
-    Candy: { x: 41, y: 1835.8, w: 84, h: 52 },
-    'Dusk town': { x: 133, y: 1835.8, w: 112, h: 52 },
-    'Clean parchment': { x: 41, y: 1895.8, w: 162, h: 52 },
-    'Export JSON': { x: 41, y: 2174.3, w: 132, h: 52 },
-    'Import pasted save': { x: 41, y: 2420.1, w: 176, h: 52 },
+    Candy: { x: 41, y: 1791.1, w: 84, h: 52 },
+    'Dusk town': { x: 133, y: 1791.1, w: 112, h: 52 },
+    'Clean parchment': { x: 41, y: 1851.1, w: 162, h: 52 },
+    'Export JSON': { x: 41, y: 2129.6, w: 132, h: 52 },
+    'Import pasted save': { x: 41, y: 2375.5, w: 176, h: 52 },
   },
   '412x915 home-first': { '2 Help': { x: 143.3, y: 809, w: 125.3, h: 48 } },
   '412x915 home-after-l1': { '3 Lock In': { x: 274.7, y: 832.1, w: 125.3, h: 48 } },
   // 1.4.598 What's new row (wave banner): re-pinned from CI run 45351727603.
+  // 1.4.608 What's new row (Night Run Quest mode): y re-pinned, x/w/h unchanged.
   '412x915 settings-more': {
     'Open Profile': { x: 41, y: 1360.7, w: 130, h: 52 },
-    Candy: { x: 41, y: 1763.8, w: 84, h: 52 },
-    'Dusk town': { x: 133, y: 1763.8, w: 112, h: 52 },
-    'Clean parchment': { x: 41, y: 1823.8, w: 162, h: 52 },
-    'Export JSON': { x: 41, y: 2102.3, w: 132, h: 52 },
-    'Import pasted save': { x: 41, y: 2348.1, w: 176, h: 52 },
+    Candy: { x: 41, y: 1743.9, w: 84, h: 52 },
+    'Dusk town': { x: 133, y: 1743.9, w: 112, h: 52 },
+    'Clean parchment': { x: 41, y: 1803.9, w: 162, h: 52 },
+    'Export JSON': { x: 41, y: 2082.4, w: 132, h: 52 },
+    'Import pasted save': { x: 41, y: 2328.3, w: 176, h: 52 },
   },
 }
 
