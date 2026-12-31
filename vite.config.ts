@@ -1,4 +1,4 @@
-import { existsSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vite'
@@ -73,6 +73,28 @@ function omitProductionQaSeed(): Plugin {
   }
 }
 
+/** Night Run's Quest worker saves all of the maze's art, so new art needs no hand-kept list. */
+function nightRunOfflineArt(): Plugin {
+  let outDir = ''
+  return {
+    name: 'night-run-offline-art',
+    apply: 'build',
+    enforce: 'post',
+    configResolved(config) {
+      outDir = config.build.outDir
+    },
+    closeBundle() {
+      const worker = join(outDir, 'night-run/sw.js')
+      if (!existsSync(worker)) return
+      const art = readdirSync(join(outDir, 'night-run/assets')).sort().map((file) => `./assets/${file}`)
+      const source = readFileSync(worker, 'utf8')
+      const filled = source.replace('const ART = []', `const ART = ${JSON.stringify(art)}`)
+      if (filled === source) this.error('night-run/sw.js lost its `const ART = []` line')
+      writeFileSync(worker, filled)
+    },
+  }
+}
+
 function htmlSecurityHeaders(): Plugin {
   return {
     name: 'html-security-headers',
@@ -104,6 +126,7 @@ export default defineConfig({
     htmlSecurityHeaders(),
     appVersionJson(),
     omitProductionQaSeed(),
+    nightRunOfflineArt(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
@@ -122,7 +145,8 @@ export default defineConfig({
         // Without this, navigation fallback serves index.html and the seed never runs.
         // app-version.json stays on the network so a new deploy is visible without a hard reload.
         navigateFallbackDenylist: [/\/qa-seed\.html/, /\/night-run\//, /\/app-version\.json/],
-        globIgnores: ['**/app-version.json', '**/qa-seed.html'],
+        // Night Run's Quest files load only in a headset, and its own worker saves them there.
+        globIgnores: ['**/app-version.json', '**/qa-seed.html', 'night-run/quest.js', 'night-run/sw.js', 'night-run/privacy.html'],
         runtimeCaching: [
           {
             urlPattern: /app-version\.json/,

@@ -1,10 +1,12 @@
-/* Night Run offline cache. Scope is this folder only, so Silver City Home is unchanged. */
-const CACHE = 'night-run-quest-v1'
-const ASSETS = [
-  './',
+/* Offline copy of Night Run for Quest play. quest.js registers it, so phones and plain desktop browsers never do.
+   Its scope is this folder, and it only ever deletes caches it made itself. */
+const PREFIX = 'night-run-quest-'
+const CACHE = PREFIX + 'v1'
+// The build replaces this empty list with every file in ./assets (nightRunOfflineArt in vite.config.ts).
+const ART = []
+const FILES = [
   './index.html',
   './quest.js',
-  './sw.js',
   './manifest.webmanifest',
   './privacy.html',
   './icons/icon-192.png',
@@ -14,59 +16,51 @@ const ASSETS = [
   '../fonts/fraunces-latin.woff2',
   '../fonts/fraunces-latin-italic.woff2',
   '../fonts/outfit-latin.woff2',
-  './assets/coin-gold.svg',
-  './assets/coin-round.svg',
-  './assets/coin.svg',
-  './assets/creed3-raised.webp',
-  './assets/dcreed3-letter.webp',
-  './assets/dial-pull.webp',
-  './assets/dial-space-grows.webp',
-  './assets/dial-tiny-bits-stick.webp',
-  './assets/favicon.png',
-  './assets/gem.webp',
-  './assets/hurt-man.webp',
-  './assets/juniper.webp',
-  './assets/lamp-idle.webp',
-  './assets/lamp-lit.webp',
-  './assets/neighbor-shows-mercy.webp',
-  './assets/observatory.webp',
-  './assets/panel-help.webp',
-  './assets/panel-hurt.webp',
-  './assets/panel-walk-past.webp',
-  './assets/road1-lawyer.webp',
-  './assets/road2-robbers.webp',
-  './assets/road3-temple.webp',
-  './assets/road4-samaritan.webp',
-  './assets/road5-inn.webp',
-  './assets/robber-masked.webp',
-  './assets/star-tower-scene.webp',
+  ...ART,
 ]
 
 self.addEventListener('install', (event) => {
+  // cache: 'reload' skips the HTTP cache, so index.html and quest.js always come from the same release.
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()),
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()),
   )
 })
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim()),
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith(PREFIX) && key !== CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
   )
 })
 
+const keep = async (request, response) => {
+  if (response.ok) await (await caches.open(CACHE)).put(request, response.clone())
+  return response
+}
+
+const saved = (request) => caches.open(CACHE).then((cache) => cache.match(request, { ignoreSearch: true }))
+
+// Fresh files win while online, so game updates arrive at once. A slow or missing network falls back to the saved copy.
+async function networkFirst(event) {
+  const { request } = event
+  const online = fetch(request).then((response) => keep(request, response))
+  event.waitUntil(online.catch(() => {}))
+  const copy = await saved(request)
+  if (!copy) {
+    return online.catch((error) => {
+      if (request.mode !== 'navigate') throw error
+      return saved('./index.html')
+    })
+  }
+  const slow = new Promise((resolve) => setTimeout(resolve, 3000, copy))
+  return Promise.race([online.catch(() => copy), slow])
+}
+
 self.addEventListener('fetch', (event) => {
-  const req = event.request
-  if (req.method !== 'GET') return
-  event.respondWith(
-    caches.match(req).then((hit) => {
-      if (hit) return hit
-      return fetch(req).then((res) => {
-        const copy = res.clone()
-        if (res.ok && new URL(req.url).origin === self.location.origin) {
-          caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {})
-        }
-        return res
-      }).catch(() => caches.match('./index.html'))
-    }),
-  )
+  const { request } = event
+  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return
+  event.respondWith(networkFirst(event))
 })
