@@ -13,6 +13,8 @@
   const CELL = 1.8; // metres per maze cell
   const WALL = 2.45;
   const SPEED = 1.2; // cells per second, about 2.2 m/s. Slower than that and a trap can catch a steady walker.
+  const JUMP = 3; // longest teleport, in cells
+  const JUMP_STEP = 0.02; // game seconds per step() while a teleport is carried out
   const PANEL_DIST = 1.5;
   const JITTER = 40; // css px a press may wander before it counts as a drag
   const PREFS = 'nightrun.quest.v1';
@@ -21,11 +23,12 @@
   const packaged = 'getDigitalGoodsService' in window || document.referrer.startsWith('android-app://') ||
     ['standalone', 'fullscreen'].some((m) => matchMedia('(display-mode: ' + m + ')').matches);
 
-  const prefs = { vignette: true, snap: 45 };
+  const prefs = { vignette: true, snap: 45, move: 'teleport' };
   try {
     const p = JSON.parse(localStorage.getItem(PREFS) || '{}');
     if (typeof p.vignette === 'boolean') prefs.vignette = p.vignette;
     if (p.snap === 30 || p.snap === 45) prefs.snap = p.snap;
+    if (p.move === 'smooth') prefs.move = p.move;
   } catch (e) { /* defaults */ }
   const savePrefs = () => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch (e) { /* private mode */ } };
 
@@ -80,11 +83,12 @@
     QUEST.active = true;
     curS = null; prevHead = null; realign = true; lean.x = lean.z = 0; blink = 1; dark = 0; lastT = 0;
     downs.length = 0; press = null; panel.el = null; panel.placed = false; toastBox.text = ''; quietT = 0; parts.length = 0;
+    hold = arc = jump = null;
     CTRL.fwd = CTRL.bf = CTRL.bt = CTRL.turn = 0;
     document.body.classList.add('quest-on');
     extras.forEach(([host, el, first]) => (first ? host.prepend(el) : host.append(el)));
     space.addEventListener('reset', () => { prevHead = null; realign = true; });
-    session.addEventListener('visibilitychange', () => { prevHead = null; lastT = 0; downs.length = 0; release(); });
+    session.addEventListener('visibilitychange', () => { prevHead = null; lastT = 0; downs.length = 0; hold = null; release(); });
     session.addEventListener('selectstart', (e) => {
       if (AC && AC.state === 'suspended') AC.resume();
       downs.push([1, e.inputSource]);
@@ -136,7 +140,7 @@
   const lean = { x: 0, z: 0 }; // metres the head is away from the maze body, for example over a wall edge
   const cam = { x: 0, y: 0, z: 0 };
   const rig = new Float32Array(16);
-  const pads = { mx: 0, my: 0, snap: 0, scroll: 0, any: false };
+  const pads = { mx: 0, my: 0, snap: 0, scroll: 0, any: false, src: null };
   const rays = new Map();
   const downs = [];
   let activeSrc = null, snapHeld = false, held = {};
@@ -204,7 +208,7 @@
 
   function readPads(frame, focused) {
     pads.mx = pads.my = pads.snap = pads.scroll = 0;
-    pads.any = false;
+    pads.any = false; pads.src = null;
     rays.clear();
     if (!focused) return;
     const list = [...session.inputSources].filter((s) => s.targetRayMode === 'tracked-pointer');
@@ -221,8 +225,8 @@
       const g = src.gamepad, ax = g.axes, b = g.buttons, id = src.handedness;
       const x = stick(ax.length > 3 ? ax[2] : ax[0] || 0), y = stick(ax.length > 3 ? ax[3] : ax[1] || 0);
       const solo = sticks.length === 1;
-      if (solo) { pads.my = -y; pads.snap = x; pads.scroll = y; }
-      else if (id === 'left') { pads.mx = x; pads.my = -y; }
+      if (solo) { pads.my = -y; pads.snap = x; pads.scroll = y; pads.src = src; }
+      else if (id === 'left') { pads.mx = x; pads.my = -y; pads.src = src; }
       else { pads.snap = x; pads.scroll = y; }
       if (edge(id + 'stick', !!(b[3] && b[3].pressed))) recenter();
       if (edge(id + 'menu', !!(b[5] && b[5].pressed))) (menu.style.display === 'none' ? openMenu : closeMenu)();
@@ -252,7 +256,7 @@
   function tick(dt) {
     if (S !== curS) {
       if (curS) { R = head.a - S.ang; lean.x = lean.z = 0; blink = 1; panel.placed = false; }
-      curS = S; world.key = ''; hits = S.hitsTaken;
+      curS = S; world.key = ''; hits = S.hitsTaken; jump = null;
     }
     takeTween();
     const menuUp = menu.style.display !== 'none';
@@ -262,7 +266,8 @@
     if (!panel.el && Math.abs(pads.snap) > 0.7 && !snapHeld) { snapHeld = true; snapTurn(Math.sign(pads.snap)); }
     else if (Math.abs(pads.snap) < 0.35) snapHeld = false;
 
-    if (!menuUp && !(lost && !S.paused)) walk(dt);
+    tickAim(dt, lost);
+    if (!menuUp && !(lost && !S.paused) && !travel(dt)) walk(dt);
     S.ang = gaze(); S.dir = dirOf(S.ang);
     const ti = fwdTrap();
     S.dashG = ti >= 0 && dashGreen(ti) ? ti : -1;
@@ -283,7 +288,7 @@
      direction, set CTRL.fwd to the distance wanted this frame, and let step() handle walls and gates. */
   function walk(dt) {
     const free = !S.paused && !S.tw, a = gaze();
-    const mag = Math.min(1, Math.hypot(pads.mx, pads.my));
+    const mag = prefs.move === 'smooth' ? Math.min(1, Math.hypot(pads.mx, pads.my)) : 0;
     let sx = 0, sy = 0, wx = 0, wy = 0, scale = 0;
     if (free) {
       if (mag > 0) {
@@ -313,6 +318,100 @@
     if (Math.abs(S.py - y0 - wy) < 1e-6) lean.z -= (wy - sy) * CELL;
   }
 
+  // ---------------------------------------------------------------- teleport
+
+  /* A teleport is a walk the player does not see. While the view is black, step() runs along the line to the marker,
+     so every cell on the way still opens its clue, card, trap or ambush, and robbers get the time a walk would take. */
+  let hold = null, arc = null, jump = null, stickOut = false;
+  const pace = () => 1.7 * (S.phase === 2 ? 0.78 : 1) * JUMP_STEP; // cells per step, as in freeMove()
+
+  function tickAim(dt, lost) {
+    const out = Math.hypot(pads.mx, pads.my);
+    if (prefs.move === 'smooth' || lost || jump || S.paused || S.tw || panel.el) hold = null;
+    else if (!hold && pads.my > 0.6 && !stickOut) hold = { src: pads.src, stick: true, t: 1 };
+    else if (hold && hold.stick && out < 0.3) letGo();
+    stickOut = out >= 0.3;
+    if (hold) hold.t += dt;
+  }
+
+  function letGo() {
+    if (arc && arc.ok) jump = { x: arc.x, y: arc.y, k: 0, fx: S.x, fy: S.y };
+    hold = arc = null;
+  }
+
+  // Would a walk straight to this spot get there? The engine's own solid() answers for each step, traps included.
+  function canReach(tx, ty) {
+    const { x, y, t } = S, sp = pace();
+    let px = S.px, py = S.py, there = false;
+    for (let i = 0; i < 400; i++) {
+      const dx = tx - px, dy = ty - py, d = Math.hypot(dx, dy);
+      if (d < 0.02) { there = true; break; }
+      const k = Math.min(1, sp / d), nx = px + dx * k, ny = py + dy * k, x0 = px, y0 = py, q = RAD * 0.7;
+      S.t += JUMP_STEP;
+      if (!solid(nx + Math.sign(dx) * RAD, py + q) && !solid(nx + Math.sign(dx) * RAD, py - q)) px = nx;
+      if (!solid(px + q, ny + Math.sign(dy) * RAD) && !solid(px - q, ny + Math.sign(dy) * RAD)) py = ny;
+      if (Math.abs(px - x0) + Math.abs(py - y0) < 1e-4) break;
+      S.x = Math.floor(px); S.y = Math.floor(py);
+    }
+    S.x = x; S.y = y; S.t = t;
+    return there;
+  }
+
+  // Walls stop the arc at any height, so it can never drop into the next corridor.
+  function traceArc(ray) {
+    let [x, y, z] = ray.o, vy = ray.d[1] * 7.5, wall = wallAt(x, z);
+    const pts = [], h = 0.02;
+    while (!wall && y > 0) {
+      const nx = x + ray.d[0] * 7.5 * h, nz = z + ray.d[2] * 7.5 * h;
+      if ((wall = wallAt(nx, nz))) break;
+      vy -= 9.8 * h; x = nx; z = nz; y += vy * h;
+      pts.push([x, Math.max(0.03, y), z]);
+    }
+    const cx = Math.floor(x / CELL), cy = Math.floor(z / CELL), m = RAD + 0.04;
+    const tx = clamp(x / CELL, cx + (open(cx - 1, cy) ? 0 : m), cx + 1 - (open(cx + 1, cy) ? 0 : m));
+    const ty = clamp(z / CELL, cy + (open(cx, cy - 1) ? 0 : m), cy + 1 - (open(cx, cy + 1) ? 0 : m));
+    const ok = !wall && trapAt(cx, cy) < 0 && Math.hypot(tx - S.px, ty - S.py) <= JUMP && canReach(tx, ty);
+    return { pts, ok, wall, x: tx, y: ty, side: [ray.d[0] || 1e-6, ray.d[2]] };
+  }
+
+  function travel(dt) {
+    if (!jump) return false;
+    if (S.paused || S.tw) { jump = null; return false; }
+    if ((jump.k += dt / 0.1) < 1) { blink = Math.max(blink, jump.k); return false; }
+    blink = 1;
+    const s0 = S, crowd = S.robbers.length;
+    let done = false;
+    for (let i = 0; i < 20 && !done; i++) {
+      const dx = jump.x - S.px, dy = jump.y - S.py, d = Math.hypot(dx, dy), x0 = S.px, y0 = S.py;
+      if (d < 0.02) { done = true; break; }
+      S.ang = Math.atan2(dy, dx);
+      CTRL.fwd = Math.min(1, d / pace());
+      step(JUMP_STEP);
+      CTRL.fwd = 0;
+      // Anything a walker would stop for ends the jump here: a card, a hit, a new robber, or stepping up to one.
+      done = S !== s0 || S.paused || !!S.tw || S.robbers.length > crowd || Math.abs(S.px - x0) + Math.abs(S.py - y0) < 1e-4 ||
+        ((S.x !== jump.fx || S.y !== jump.fy) && S.robbers.some((q) => q.strike != null));
+    }
+    if (done) { jump = null; lean.x = lean.z = 0; buzz(0.3, 30); }
+    return true;
+  }
+
+  // The marker lies on the floor, or stands against the wall that stopped the arc.
+  function emitArc() {
+    const c = arc.ok ? [0.35, 1, 0.55] : [1, 0.2, 0.25], end = arc.wall && arc.pts[arc.pts.length - 2];
+    const o = end || [arc.x * CELL, 0.04, arc.y * CELL], l = Math.hypot(...arc.side);
+    const at = (p) => end ? [o[0] - arc.side[1] / l * p[0], Math.max(0.03, o[1] + p[1]), o[2] + arc.side[0] / l * p[0]] : [o[0] + p[0], o[1], o[2] + p[1]];
+    const bar = (a, b, w) => {
+      const n = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / n * w, ny = (b[0] - a[0]) / n * w;
+      put(...at([a[0] - nx, a[1] - ny]), ...at([b[0] - nx, b[1] - ny]), ...at([b[0] + nx, b[1] + ny]), ...at([a[0] + nx, a[1] + ny]), white, ...c, 0.95);
+    };
+    const rim = (i, r) => [Math.cos(i * Math.PI / 8) * r, Math.sin(i * Math.PI / 8) * r], R1 = end ? 0.16 : 0.32;
+    for (const p of arc.pts) emitDot(...p, 0.012, ...c, 0.9);
+    for (let i = 0; i < 16; i++) bar(rim(i, R1), rim(i + 1, R1), 0.025);
+    if (arc.ok) for (let i = 0; i < 8; i++) bar(rim(i * 2, 0.09), rim(i * 2 + 2, 0.09), 0.05);
+    else { bar(rim(2, R1), rim(10, R1), 0.025); bar(rim(6, R1), rim(14, R1), 0.025); }
+  }
+
   const wallAt = (x, z) => !open(Math.floor(x / CELL), Math.floor(z / CELL));
   function wallDistance(x, z, dx, dz, max) {
     let d = 0;
@@ -327,7 +426,12 @@
   let menuPause = false, menuState = null;
   const vigBtn = btn('', 'cbtn2', () => { prefs.vignette = !prefs.vignette; savePrefs(); menuLabels(); });
   const snapBtn = btn('', 'cbtn2', () => { prefs.snap = prefs.snap === 45 ? 30 : 45; savePrefs(); menuLabels(); });
+  const moveBtn = btn('', 'cbtn2', () => { prefs.move = prefs.move === 'smooth' ? 'teleport' : 'smooth'; savePrefs(); menuLabels(); });
+  const help = make('p', { className: 'qhelp' });
   const menuLabels = () => {
+    moveBtn.textContent = 'Move: ' + (prefs.move === 'smooth' ? 'Smooth walk' : 'Teleport');
+    help.textContent = (prefs.move === 'smooth' ? 'Left stick: walk.' : 'Push the left stick forward, or hold the trigger, to aim. Let go to jump.') +
+      ' Right stick: turn. Trigger: tap things. B or Y: menu. Press a stick in to face forward.';
     vigBtn.textContent = 'Darker edges while walking: ' + (prefs.vignette ? 'On' : 'Off');
     snapBtn.textContent = 'Turn size: ' + prefs.snap + '°';
   };
@@ -337,12 +441,13 @@
     make('div', { className: 'qrow' },
       btn('🗺️ Map', 'cbtn2', () => { closeMenu(); if (!topCard()) $('mini').onclick(); }),
       btn('📖 Journal', 'cbtn2', () => { closeMenu(); if (!topCard()) openJ(); })),
-    vigBtn, snapBtn,
+    moveBtn, vigBtn, snapBtn,
     btn('Face forward again', 'cbtn2', () => { closeMenu(); recenter(); }),
     make('div', { className: 'qrow' },
       btn('↻ Start over', 'cbtn2', () => { closeMenu(); $('rs').onclick(); }),
       btn('🏠 Home', 'cbtn2', () => { closeMenu(); goHome(); })));
   menu.style.display = 'none';
+  menuLabels();
 
   function openMenu() {
     menuPause = S.paused; menuState = S; S.paused = true;
@@ -359,7 +464,7 @@
     [$('wrap'), menu],
     [$('cEnd'), make('div', { className: 'qgood', textContent: '⭐ Good job! ⭐' }), true],
     [$('cEnd'), btn('🏠 Home', 'cbtn2', () => goHome())],
-    [$('cIntro'), make('p', { className: 'qhelp', textContent: 'Left stick: walk. Right stick: turn. Trigger: tap things. B or Y: menu. Press a stick in to face forward.' })],
+    [$('cIntro'), help],
   ];
 
   document.head.append(make('style', { textContent: `
@@ -557,10 +662,14 @@
     const card = !!panel.el;
     while (downs.length) {
       const [down, src] = downs.shift(), ray = rays.get(src);
+      if (!down && hold && !hold.stick && hold.src === src) { letGo(); continue; }
       if (!ray) { if (!down && press && press.src === src) release(); continue; }
       if (down) {
         activeSrc = src;
-        if (!card) { act(aimAt(ray), ray); continue; }
+        if (!card) {
+          if (!act(aimAt(ray), ray) && !hold) hold = { src, stick: false, t: 0 };
+          continue;
+        }
         if (performance.now() - panel.since < 350) continue; // a card that just popped up should not eat a stray tap
         const p = onPanel(ray), h = hitAt(p);
         if (h && !press) { press = { el: h.el, src, x: p.cx, y: p.cy, drag: h.el.tagName === 'CANVAS' }; send('pointerdown', h.el, p.cx, p.cy); }
@@ -611,10 +720,12 @@
     return best;
   }
 
+  // True when the trigger did something. Otherwise, holding it aims a teleport.
   function act(s, ray) {
-    if (S.paused || S.tw) return;
+    if (S.paused || S.tw) return true;
+    const smooth = prefs.move === 'smooth';
     S.taps++;
-    if (s) {
+    if (s && (smooth || RANK[s.kind] < 2)) {
       // tapAt() picks from the sprites the flat renderer drew last. Hand it exactly the one the ray is on.
       const b = cv.getBoundingClientRect();
       S.rects = [{ kind: s.kind, ref: s.ref, x0: 0, y0: 0, x1: RW, y1: RH, d: 1 }];
@@ -622,21 +733,22 @@
       tapAt(b.left + b.width / 2, b.top + b.height / 2);
       S.rects = [];
       buzz(0.4, 40);
-      return;
+      return true;
     }
-    const len = Math.hypot(ray.d[0], ray.d[2]);
-    if (len < 0.2) return;
+    const len = Math.hypot(ray.d[0], ray.d[2]), floor = !smooth && ray.d[1] < 0 ? -ray.o[1] / ray.d[1] * len / CELL : 9;
+    if (len < 0.2) return false;
     for (let t = 0; t < 5; t += 0.05) {
       const x = Math.floor(ray.o[0] / CELL + ray.d[0] / len * t), y = Math.floor(ray.o[2] / CELL + ray.d[2] / len * t);
       if (open(x, y)) continue;
       const c = MAP[y] && MAP[y][x];
-      if (!c || !'KRJ'.includes(c)) return;
+      if (!c || !'KRJ'.includes(c) || t > floor || (t > 2.3 && !smooth)) return false;
       if (t > 2.3) toast('Walk closer! 🧱');
       else if (c === 'K') breakK(x, y);
       else if (c === 'R') openGate(GATEK[x + ',' + y]);
       else openFT();
-      return;
+      return true;
     }
+    return false;
   }
 
   // ---------------------------------------------------------------- sparkles
@@ -1076,13 +1188,15 @@
     dyn.n = 0;
     for (const s of order) emitSprite(s);
     for (const p of parts) emitDot(p.x, p.y, p.z, 0.022, p.c[0], p.c[1], p.c[2], Math.min(1, p.l * 1.5));
+    arc = hold && hold.t > 0.2 && rays.has(hold.src) ? traceArc(rays.get(hold.src)) : null;
+    if (arc) emitArc();
     const split = dyn.n;
     let wrist = null;
     if (focused) {
       for (const [src, ray] of rays) {
         const p = card ? onPanel(ray) : null, on = src === activeSrc;
         if (ray.grip) { emitController(ray.grip); if (src.handedness === 'left' || rays.size === 1) wrist = ray.grip; }
-        emitRay(ray, p && p.inside ? p.t : card ? 1.2 : aim && on ? aim.dist : wallDistance(ray.o[0], ray.o[2], ray.d[0], ray.d[2], 0.9), on ? (card || aim ? 0.85 : 0.35) : 0.2);
+        if (!arc || src !== hold.src) emitRay(ray, p && p.inside ? p.t : card ? 1.2 : aim && on ? aim.dist : wallDistance(ray.o[0], ray.o[2], ray.d[0], ray.d[2], 0.9), on ? (card || aim ? 0.85 : 0.35) : 0.2);
         if (p && p.inside && on) emitDot(p.x, p.y, p.z, 0.009, 1, 1, 1, 1);
       }
       const h = panel.hover;
@@ -1095,7 +1209,7 @@
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, dyn.vbo); gl.bufferSubData(gl.ARRAY_BUFFER, 0, dyn.data, 0, dyn.n * 4 * STRIDE);
 
-    const moving = focused && !S.paused && Math.hypot(pads.mx, pads.my) > 0;
+    const moving = focused && !S.paused && prefs.move === 'smooth' && Math.hypot(pads.mx, pads.my) > 0;
     vig += ((prefs.vignette && moving ? 0.85 : 0) - vig) * Math.min(1, dt * 7);
     const near = S.paused ? 99 : nearest();
     danger += ((near <= 1 ? 0.55 : near <= 2 ? 0.35 : near <= 3 ? 0.18 : 0) - danger) * Math.min(1, dt * 5);
@@ -1172,7 +1286,7 @@
   const QUEST = {
     active: false, frames: 0, enter,
     // Read-only view of the rig for scripts/check-quest-vr.mjs.
-    probe: () => ({ gaze: gaze(), cam: { ...cam }, lean: { ...lean }, lift, dark, blink, toast: toastBox.text, hands: [...rays.values()].map((r) => ({ x: r.o[0] - cam.x, y: r.o[1] - cam.y, z: r.o[2] - cam.z })), aim: aim && { kind: aim.kind, ref: aim.kind === 'robber' ? null : aim.ref },
+    probe: () => ({ gaze: gaze(), cam: { ...cam }, lean: { ...lean }, lift, dark, blink, toast: toastBox.text, arc: arc && { ok: arc.ok, x: arc.x, y: arc.y }, jumping: !!jump, hands: [...rays.values()].map((r) => ({ x: r.o[0] - cam.x, y: r.o[1] - cam.y, z: r.o[2] - cam.z })), aim: aim && { kind: aim.kind, ref: aim.kind === 'robber' ? null : aim.ref },
       sprites: order.map((s) => ({ kind: s.kind, x: s.x, y: s.y + s.h / 2, z: s.z, dist: s.dist })),
       panel: panel.el && { id: panel.el.id, x: panel.x, y: panel.y, z: panel.z, ux: panel.ux, uz: panel.uz, w: panel.w, h: panel.h, k: panel.k, left: panel.left, top: panel.top, painted: panel.painted > 0, scrolls: !!panel.scroller,
         hits: panel.hits.map((h) => ({ id: h.el.id, text: h.el.textContent.trim(), x: (h.x0 + h.x1) / 2, y: (h.y0 + h.y1) / 2 })) } }),

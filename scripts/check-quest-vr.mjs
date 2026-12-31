@@ -170,7 +170,33 @@ function driver(page) {
     await stick('left', 0, 0)
     await frames(2)
   }
-  return { frames, probe, engine, stick, snap, pointAt, trigger, card, press, stand, turn, walk }
+  // Tilts a controller so the teleport arc comes down on a spot, given in cells.
+  const aimJump = async (hand, x, y) => {
+    await frames(2)
+    const { cam, hands } = await probe(), h = hands[hand === 'left' ? 0 : hands.length - 1]
+    const dx = x * 1.8 - cam.x - h.x, dz = y * 1.8 - cam.z - h.z, d = Math.hypot(dx, dz), v2 = 7.5 * 7.5, up = cam.y + h.y
+    const root = v2 * v2 - 9.8 * (9.8 * d * d - 2 * up * v2)
+    const slope = root > 0 ? (v2 - Math.sqrt(root)) / (9.8 * d) : 1
+    await pointAt(hand, { x: x * 1.8, y: up + d * slope, z: y * 1.8 })
+    await frames(2)
+  }
+  // Holds the stick or trigger, reports where the arc landed, and lets go. A valid jump is followed to its end.
+  const jump = async (x, y, { hand = 'left', by = 'stick', name } = {}) => {
+    const hold = (on) => by === 'stick' ? stick(hand, 0, on ? -1 : 0) : page.evaluate(([h, v]) => window.XRD.controllers[h].updateButtonValue('trigger', v), [hand, on ? 1 : 0])
+    const was = await page.evaluate(() => [S.px, S.py])
+    await aimJump(hand, x, y)
+    await hold(true)
+    await page.waitForTimeout(300)
+    await frames(3)
+    const { arc } = await probe()
+    assert.deepEqual(await page.evaluate(() => [S.px, S.py]), was, 'aiming does not move the player')
+    if (name) await snap(name)
+    await hold(false)
+    await frames(2)
+    await page.waitForFunction(() => !window.QUEST.probe().jumping, null, { polling: 15 })
+    return arc
+  }
+  return { frames, probe, engine, stick, snap, pointAt, trigger, card, press, stand, turn, walk, jump }
 }
 
 // Noise from the test's own polling, and from the bare dev server, while the page leaves for Home.
@@ -219,9 +245,110 @@ try {
   await vr.frames(20)
   await vr.snap('hub')
 
+  const at = () => vr.engine(() => ({ x: S.px, y: S.py, ang: S.ang }))
+  const beside = (letter) => vr.engine((c) => {
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (MAP[y][x] === c) for (let i = 0; i < 4; i++) {
+      const nx = x - DX[i], ny = y - DY[i]
+      if (open(nx, ny) && trapAt(nx, ny) < 0) return { x: nx, y: ny, dir: i, gx: x, gy: y }
+    }
+    return null
+  }, letter)
+  const menuButton = async () => {
+    await vr.engine(() => XRD.controllers.right.updateButtonValue('b-button', 1))
+    await vr.frames(3)
+    await vr.engine(() => XRD.controllers.right.updateButtonValue('b-button', 0))
+    await vr.frames(3)
+  }
+
+  // ---- teleporting, the way to move until the player picks smooth walking
+
+  const landed = async (x, y, message) => {
+    const p = await at()
+    near(p.x, x, 0.12, message)
+    near(p.y, y, 0.12, message)
+  }
+  await vr.engine(() => { S.robbers.length = 0; S.sp.add('13,14'); window.blinks = []; const watch = () => { blinks.push(QUEST.probe().blink); requestAnimationFrame(watch) }; watch() })
+  const gems = await vr.engine(() => S.gems), looking = (await vr.probe()).gaze
+  let arc = await vr.jump(13.5, 15.4, { name: 'teleport-aim' })
+  assert.ok(arc?.ok, 'the arc finds open floor two cells ahead')
+  await landed(13.5, 15.4, 'letting the stick go jumps to the marker')
+  near((await vr.probe()).gaze, looking, 0.001, 'a jump does not turn the view')
+  assert.ok(await vr.engine(() => Math.max(...blinks) > 0.9), 'the jump is covered by a fade')
+  assert.equal(await vr.engine(() => S.gems), gems + 1, 'a gem on the way is picked up, as when walking')
+  assert.ok(await vr.engine(() => S.visited.has('13,14')), 'and the cell on the way counts as visited')
+
+  await vr.stand(13, 13, 2)
+  arc = await vr.jump(13.5, 14.5, { hand: 'right', by: 'trigger' })
+  assert.ok(arc?.ok, 'holding the trigger aims too')
+  await landed(13.5, 14.5, 'and letting it go jumps')
+  await vr.trigger()
+  await landed(13.5, 14.5, 'a quick trigger press does not jump')
+
+  await vr.stand(13, 13, 2)
+  arc = await vr.jump(11.5, 15.5, { name: 'teleport-wall' })
+  assert.equal(arc?.ok, false, 'a wall gets the red marker')
+  await landed(13.5, 13.5, 'and no jump')
+  await vr.stand(13, 13, 1)
+  arc = await vr.jump(17.2, 13.5)
+  assert.equal(arc?.ok, false, 'open floor too far away gets the red marker')
+  await landed(13.5, 13.5, 'and no jump')
+
+  // A robber on the way stops the jump beside him, so he cannot be skipped.
+  await vr.stand(13, 13, 2)
+  await vr.engine(() => { S.robbers.push({ sx: 13, sy: 14, x: 13, y: 14, px: 13.5, py: 14.5, gone: 0, hold: 60, amb: 1 }) })
+  arc = await vr.jump(13.5, 15.5)
+  assert.ok(arc?.ok)
+  assert.equal(await vr.engine(() => S.y), 14, 'a jump cannot pass a robber')
+  await vr.engine(() => { S.robbers.length = 0 })
+
+  const shut = await beside('R')
+  const past = [shut.gx * 2 - shut.x + 0.5, shut.gy * 2 - shut.y + 0.5]
+  await vr.stand(shut.x, shut.y, shut.dir)
+  arc = await vr.jump(...past, { name: 'teleport-gate' })
+  assert.equal(arc?.ok, false, 'the floor behind a shut gate gets the red marker')
+  await landed(shut.x + 0.5, shut.y + 0.5, 'and no jump')
+  await vr.pointAt('right', { x: (shut.gx + 0.5) * 1.8, y: 1.3, z: (shut.gy + 0.5) * 1.8 })
+  await vr.trigger()
+  await vr.card('cRG')
+  await vr.press('rgX')
+  await vr.card(null)
+  assert.ok(!(await vr.engine(({ gx, gy }) => open(gx, gy), shut)), 'the trigger asks the gate question and the gate stays shut')
+  await vr.engine(({ gx, gy }) => { S.gates.add(gx + ',' + gy); S.tv++ }, shut)
+  await vr.stand(shut.x, shut.y, shut.dir)
+  arc = await vr.jump(...past)
+  assert.ok(arc?.ok, 'once the gate is open the same floor is fine')
+  await landed(...past, 'and the jump goes through')
+  await vr.engine(({ gx, gy }) => { S.gates.delete(gx + ',' + gy); S.tv++ }, shut)
+
+  // A crusher is a wall until it shows green.
+  const crusher = await vr.engine(() => {
+    for (const t of TRAPS) for (let i = 0; i < 4; i++) if (open(t.x - DX[i], t.y - DY[i]) && open(t.x + DX[i], t.y + DY[i]) && !ARTK[(t.x + DX[i]) + ',' + (t.y + DY[i])]) return { i: TRAPS.indexOf(t), x: t.x - DX[i], y: t.y - DY[i], dir: i, bx: t.x + DX[i], by: t.y + DY[i] }
+  })
+  const clock = (c) => vr.engine(([i, want]) => { window.trapC = window.trapC0 || (window.trapC0 = trapC); if (want != null) window.trapC = (k, t) => k === i ? want : trapC0(k, t) }, [crusher.i, c])
+  await vr.stand(crusher.x, crusher.y, crusher.dir)
+  await clock(2)
+  arc = await vr.jump(crusher.bx + 0.5, crusher.by + 0.5)
+  assert.equal(arc?.ok, false, 'no jump past a crusher that is not green')
+  await clock(0.5)
+  arc = await vr.jump(crusher.bx + 0.5, crusher.by + 0.5)
+  assert.ok(arc?.ok, 'a green crusher can be crossed')
+  await landed(crusher.bx + 0.5, crusher.by + 0.5, 'and the jump lands past it')
+  await clock(null)
+
+  await vr.stand(13, 13, 2)
+  await menuButton()
+  await vr.card('questMenu')
+  await vr.frames(8)
+  await vr.snap('menu-teleport')
+  assert.ok((await vr.probe()).panel.hits.some((h) => h.text === 'Move: Teleport'), 'teleport is the default')
+  await vr.press('Move')
+  assert.ok((await vr.probe()).panel.hits.some((h) => h.text === 'Move: Smooth walk'))
+  assert.equal(await vr.engine(() => JSON.parse(localStorage.getItem('nightrun.quest.v1')).move), 'smooth', 'the choice is saved')
+  await menuButton()
+  await vr.card(null)
+
   // ---- walking, turning, walls
 
-  const at = () => vr.engine(() => ({ x: S.px, y: S.py, ang: S.ang }))
   let from = await at()
   await vr.walk(500)
   let to = await at()
@@ -330,13 +457,6 @@ try {
 
   // ---- cracked wall, reason gate
 
-  const beside = (letter) => vr.engine((c) => {
-    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (MAP[y][x] === c) for (let i = 0; i < 4; i++) {
-      const nx = x - DX[i], ny = y - DY[i]
-      if (open(nx, ny) && trapAt(nx, ny) < 0) return { x: nx, y: ny, dir: i, gx: x, gy: y }
-    }
-    return null
-  }, letter)
   const crack = await beside('K')
   await vr.stand(crack.x, crack.y, crack.dir)
   await vr.snap('cracked-wall')
@@ -466,12 +586,6 @@ try {
 
   // ---- menu, map, journal, comfort settings
 
-  const menuButton = async () => {
-    await vr.engine(() => XRD.controllers.right.updateButtonValue('b-button', 1))
-    await vr.frames(3)
-    await vr.engine(() => XRD.controllers.right.updateButtonValue('b-button', 0))
-    await vr.frames(3)
-  }
   await menuButton()
   await vr.card('questMenu')
   await vr.frames(8)
@@ -481,7 +595,7 @@ try {
   assert.deepEqual(await at(), from, 'the menu pauses walking')
   await vr.press('Turn size')
   await vr.press('Darker edges')
-  assert.deepEqual(await vr.engine(() => JSON.parse(localStorage.getItem('nightrun.quest.v1'))), { vignette: false, snap: 30 })
+  assert.deepEqual(await vr.engine(() => JSON.parse(localStorage.getItem('nightrun.quest.v1'))), { vignette: false, snap: 30, move: 'smooth' })
   await menuButton()
   await vr.card(null)
   const g0 = (await vr.probe()).gaze
@@ -578,10 +692,10 @@ try {
   assert.deepEqual(errors.filter((error) => !leaving.test(error)), [])
   await context.close()
 
-  // ---- one controller, then hands
+  // ---- one controller with smooth walking saved from last time, then hands
 
   {
-    const { context, page, errors } = await openPage({ query: '?quest=1&god=1' })
+    const { context, page, errors } = await openPage({ query: '?quest=1&god=1', init: () => localStorage.setItem('nightrun.quest.v1', '{"move":"smooth"}') })
     const vr = driver(page)
     const at = () => vr.engine(() => ({ x: S.px, y: S.py }))
     await page.locator('#questSide').waitFor()
@@ -632,7 +746,10 @@ try {
     await vr.card('cIntro')
     await vr.press('go')
     await vr.card(null)
-    await vr.walk(300)
+    await page.evaluate(() => { XRD.controllers.left.connected = false })
+    await vr.frames(3)
+    assert.ok((await vr.jump(13.5, 14.5, { hand: 'right' }))?.ok)
+    near(await vr.engine(() => S.py), 14.5, 0.12, 'one controller can teleport')
     await vr.engine(() => { $('cEnd').style.display = 'block'; S.paused = true; S.done = true })
     await vr.card('cEnd')
     await vr.press('Home')
