@@ -4208,10 +4208,19 @@ export function DefendScreen({ onNavigate, onFreshNight }: DefendScreenProps) {
     lastWaveCueSnapRef.current = snap
     const aimY = tapAt.y + PATH_WALKER_FACE_DY
     lastWaveShotSnapRef.current = {
-      from: { x: tapAt.x, y: aimY + 40 },
+      from: { x: tapAt.x + 60, y: aimY + 110 },
       to: { x: tapAt.x, y: aimY },
     }
     if (nwWaveBannerCueProbe) lastCuePlateRef.current = { x: tapAt.x, y: tapAt.y }
+  }
+  // The follow camera stops wherever tap timing leaves it, so the playtest pins slide to mid-view, under the banner.
+  if ((nwWaveBannerCueHoldMut || nwWaveBannerShotHoldMut) && phase === 'boost' && camOn && camDims) {
+    const { s0 } = camWorld(camDims.W, camDims.H, camZ)
+    const { x } = camToPlate(camDims.W / 2, 0, { left: 0, top: 0 }, camPanRef.current[0], 0, s0, camZ)
+    const cue = lastWaveCueSnapRef.current
+    const shot = lastWaveShotSnapRef.current
+    if (cue) lastWaveCueSnapRef.current = { ...cue, x }
+    if (shot) lastWaveShotSnapRef.current = { from: { x: x + 60, y: shot.from.y }, to: { x, y: shot.to.y } }
   }
   const bannerCueProbePlate =
     nwWaveBannerCueProbe && phase === 'boost' && survivedRound != null ? lastCuePlateRef.current : null

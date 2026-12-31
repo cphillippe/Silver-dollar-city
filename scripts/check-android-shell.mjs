@@ -254,7 +254,7 @@ assert.doesNotMatch(readme, /ANDROID_KEYSTORE_BASE64|silver-city-debug\.keystore
 assert.doesNotMatch(readme, /silver_city_debug\.apk/)
 assert.doesNotMatch(readme, /cursor\/silver-city-unending-evidence-8233/)
 
-assert.equal(APP_VERSION, '1.4.607')
+assert.equal(APP_VERSION, '1.4.608')
 assert.equal(BUNDLED_SHELL_ORIGIN, 'https://localhost')
 assert.equal(shellUpdateNoticeEnabled(), true)
 setPlayBuildForTest(true)
@@ -528,7 +528,10 @@ assert.equal((nightRun.match(/<script/g) || []).length, 1)
 const nightHash = createHash('sha256').update(nightScript[1]).digest('base64')
 assert.match(nightRun, /object-src 'none'/)
 assert.match(nightRun, /base-uri 'self'/)
-assert.ok(nightRun.includes(`script-src 'sha256-${nightHash}'`), 'Night Run CSP hash matches its script')
+assert.ok(
+  nightRun.includes(`script-src 'self' 'sha256-${nightHash}'`),
+  'Night Run CSP hash matches its script',
+)
 const pkgJson = JSON.parse(read('package.json'))
 assert.match(pkgJson.devDependencies['@capacitor/cli'], /^\^8\./)
 assert.equal(pkgJson.overrides.xcode.uuid, '^11.1.1')

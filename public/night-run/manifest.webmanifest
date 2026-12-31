@@ -1,0 +1,33 @@
+{
+  "name": "Night Run",
+  "short_name": "Night Run",
+  "description": "Walk the Silver City night maze in VR. Help the hurt man, find hidden clues, and reach the inn.",
+  "start_url": "./index.html?quest=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#2a0d58",
+  "theme_color": "#2a0d58",
+  "theme_color_dark": "#12062e",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512-maskable.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ]
+}
