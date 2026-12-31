@@ -529,8 +529,7 @@ const nightHash = createHash('sha256').update(nightScript[1]).digest('base64')
 assert.match(nightRun, /object-src 'none'/)
 assert.match(nightRun, /base-uri 'self'/)
 assert.ok(
-  nightRun.includes(`script-src 'sha256-${nightHash}'`) ||
-    nightRun.includes(`script-src 'self' 'sha256-${nightHash}'`),
+  nightRun.includes(`script-src 'self' 'sha256-${nightHash}'`),
   'Night Run CSP hash matches its script',
 )
 const pkgJson = JSON.parse(read('package.json'))

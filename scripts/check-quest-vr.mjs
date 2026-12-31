@@ -1,122 +1,691 @@
 #!/usr/bin/env node
 /**
- * Night Run Quest mode: phone maze still plays, PWA files exist, mocked WebXR boots.
+ * Night Run Quest mode, played in IWER: Meta's emulator of a real Quest 2 session. It feeds real XR
+ * frames, poses, sticks and triggers, so this walks, turns, points and presses the way a player does.
+ *
+ * QUEST_SHOTS=/some/folder saves a stereo screenshot at each step.
  */
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { createServer as createHttpServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { dirname, extname, join, normalize } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
-import { createServer } from 'vite'
+import { build, createServer } from 'vite'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+const text = (path) => readFileSync(join(root, path), 'utf8')
+const shots = process.env.QUEST_SHOTS
 
-const manifest = JSON.parse(readFileSync(join(root, 'public/night-run/manifest.webmanifest'), 'utf8'))
+// ---- files the installable app needs
+
+const manifest = JSON.parse(text('public/night-run/manifest.webmanifest'))
 assert.equal(manifest.name, 'Night Run')
 assert.equal(manifest.display, 'standalone')
 assert.match(manifest.start_url, /quest=1/)
-assert.ok(manifest.icons.some((icon) => icon.sizes === '192x192'))
-assert.ok(manifest.icons.some((icon) => icon.sizes === '512x512' && icon.purpose === 'any'))
-assert.ok(manifest.icons.some((icon) => icon.sizes === '512x512' && icon.purpose === 'maskable'))
-for (const rel of [
-  'public/night-run/quest.js',
-  'public/night-run/sw.js',
-  'public/night-run/privacy.html',
-  'public/night-run/icons/icon-192.png',
-  'public/night-run/icons/icon-512.png',
-  'public/night-run/icons/icon-512-maskable.png',
-  'docs/quest-store/README.md',
-  'docs/quest-store/assetlinks.template.json',
-  'scripts/quest-pwa.mjs',
-]) {
-  assert.equal(existsSync(join(root, rel)), true, rel)
+for (const [sizes, purpose] of [['192x192', 'any'], ['512x512', 'any'], ['512x512', 'maskable']]) {
+  const icon = manifest.icons.find((entry) => entry.sizes === sizes && entry.purpose === purpose)
+  assert.ok(icon, `manifest has a ${sizes} ${purpose} icon`)
+  const png = readFileSync(join(root, 'public/night-run', icon.src))
+  assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes, `${icon.src} really is ${sizes}`)
+}
+for (const path of ['docs/quest-store/README.md', 'docs/quest-store/assetlinks.template.json', 'scripts/quest-pwa.mjs']) {
+  assert.ok(existsSync(join(root, path)), path)
 }
 
-const privacy = readFileSync(join(root, 'public/night-run/privacy.html'), 'utf8')
-assert.match(privacy, /Privacy Policy/)
-assert.match(privacy, /nightrun\.journal\.v1/)
-assert.match(privacy, /nightrun\.progress\.v1/)
-assert.match(privacy, /does not send gameplay data/)
-
-const night = readFileSync(join(root, 'public/night-run/index.html'), 'utf8')
+const night = text('public/night-run/index.html')
 assert.match(night, /rel="manifest" href="manifest.webmanifest"/)
-assert.match(night, /quest\.js/)
-assert.match(night, /serviceWorker\.register\('\.\/sw\.js'/)
-assert.match(night, /script-src 'self'/)
-assert.doesNotMatch(night, /id="questVr"/, 'Play in Quest button is injected only after WebXR probe')
+assert.equal(night.match(/<script/g).length, 1, 'the CSP hash covers the one inline script')
 
-const server = await createServer({ server: { host: '127.0.0.1', port: 0 } })
+const quest = text('public/night-run/quest.js')
+const privacy = text('public/night-run/privacy.html')
+const stored = [...`${night}\n${quest}`.matchAll(/'(nightrun\.[a-z]+\.v\d+)'/g)].map((match) => match[1])
+assert.ok(stored.length >= 3)
+for (const key of new Set(stored)) assert.ok(privacy.includes(key), `the privacy page lists ${key}`)
+assert.doesNotMatch(`${night}\n${quest}`, /XMLHttpRequest|sendBeacon|WebSocket|\bfetch\(/, 'the privacy page says nothing is sent')
+
+// ---- the packaging script
+
+{
+  const folder = mkdtempSync(join(tmpdir(), 'night-run-quest-'))
+  const run = (...args) => execFileSync(process.execPath, [join(root, 'scripts/quest-pwa.mjs'), ...args], { encoding: 'utf8', stdio: 'pipe' })
+  run('project', folder, '--version', '3')
+  const twa = JSON.parse(readFileSync(join(folder, 'twa-manifest.json'), 'utf8'))
+  assert.equal(`https://${twa.host}${twa.startUrl}`, 'https://cphillippe.github.io/Silver-dollar-city/night-run/index.html?quest=1')
+  assert.equal(twa.fullScopeUrl, 'https://cphillippe.github.io/Silver-dollar-city/night-run/')
+  assert.equal(twa.horizonOSAppMode, 'immersive')
+  assert.equal(twa.appVersionCode, 3)
+  assert.throws(() => run('project', join(root, 'night-run-quest')), /outside this repo/)
+  const print = Array(32).fill('AB').join(':')
+  const [link] = JSON.parse(run('assetlinks', print))
+  assert.deepEqual([link.target.package_name, link.target.sha256_cert_fingerprints], [twa.packageId, [print]])
+  rmSync(folder, { recursive: true, force: true })
+}
+
+// ---- browser helpers
+
+const server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false }, logLevel: 'error' })
 await server.listen()
-const address = server.httpServer?.address()
-const port = address && typeof address === 'object' ? address.port : 0
-assert.ok(port > 0)
+const base = `http://127.0.0.1:${server.httpServer.address().port}`
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 
-const browser = await chromium.launch()
-try {
-  const phone = await browser.newPage({ viewport: { width: 375, height: 667 } })
-  const phoneErrors = []
-  phone.on('pageerror', (error) => phoneErrors.push(String(error)))
-  await phone.goto(`http://127.0.0.1:${port}/night-run/index.html`)
-  await phone.waitForFunction(() => window.NR && window.NR.S)
-  assert.equal(await phone.locator('#questVr').count(), 0, 'phone Night Run hides Play in Quest')
-  await phone.locator('#go').click()
-  await phone.waitForTimeout(300)
-  const painted = await phone.locator('#view').evaluate((canvas) => canvas.toDataURL().length)
-  assert.ok(painted > 8000, `phone maze canvas looks drawn (${painted})`)
-  assert.deepEqual(phoneErrors, [])
-  await phone.close()
-
-  const vr = await browser.newPage({ viewport: { width: 1280, height: 720 } })
-  const vrErrors = []
-  vr.on('pageerror', (error) => vrErrors.push(String(error)))
-  await vr.addInitScript(() => {
-    const session = {
-      visibilityState: 'visible',
-      renderState: {},
-      inputSources: [],
-      addEventListener() {},
-      updateRenderState() {},
-      requestReferenceSpace: async () => ({}),
-      requestAnimationFrame() { return 1 },
-      end: async () => {},
-    }
-    window.__QUEST_MOCK_SESSION = session
-    Object.defineProperty(navigator, 'xr', {
-      configurable: true,
-      value: {
-        isSessionSupported: async (mode) => mode === 'immersive-vr',
-        requestSession: async () => session,
-      },
+async function openPage({ query = '?quest=1', headset = true, init, ...options } = {}) {
+  const context = await browser.newContext({ viewport: shots ? { width: 1024, height: 576 } : { width: 640, height: 360 }, serviceWorkers: 'block', ...options })
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (error) => errors.push(String(error.stack || error)))
+  page.on('console', (message) => {
+    if (message.type() === 'error' || /WebGL|GL_INVALID/.test(message.text())) errors.push(message.text())
+  })
+  if (headset) {
+    await page.addInitScript({ path: join(root, 'node_modules/iwer/build/iwer.min.js') })
+    await page.addInitScript(() => {
+      const device = new window.IWER.XRDevice(window.IWER.metaQuest2, { stereoEnabled: true })
+      device.installRuntime({ forceInstall: true })
+      device.ipd = 0.063
+      device.position.set(0, 1.6, 0)
+      device.controllers.left.position.set(-0.2, 1.2, -0.3)
+      device.controllers.right.position.set(0.2, 1.2, -0.3)
+      window.XRD = device
     })
+  }
+  if (init) await page.addInitScript(init)
+  await page.goto(`${base}/night-run/index.html${query}`)
+  await page.waitForFunction(() => window.NR && window.NR.S)
+  return { context, page, errors }
+}
+
+let shot = 0
+function driver(page) {
+  const frames = async (n = 4) => {
+    const from = await page.evaluate(() => window.QUEST.frames)
+    await page.waitForFunction((to) => window.QUEST?.frames >= to, from + n, { polling: 15 })
+  }
+  const probe = () => page.evaluate(() => window.QUEST.probe())
+  const engine = (fn, arg) => page.evaluate(fn, arg)
+  const stick = (hand, x, y) => page.evaluate(([h, a, b]) => window.XRD.controllers[h].updateAxes('thumbstick', a, b), [hand, x, y])
+  const snap = async (name) => {
+    if (shots) await page.screenshot({ path: join(shots, `${String(++shot).padStart(2, '0')}-${name}.png`) })
+  }
+  // Points a controller at a spot in the maze, given in maze metres.
+  const pointAt = async (hand, target) => {
+    await frames(2) // the rig must have caught up with the last head move
+    await page.evaluate(([h, t]) => {
+      const { gaze, cam } = window.QUEST.probe(), d = window.XRD, q = d.quaternion, c = d.controllers[h]
+      const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y))
+      const r = Math.atan2(fz, fx) - gaze, dx = t.x - cam.x, dz = t.z - cam.z
+      const x = Math.cos(r) * dx - Math.sin(r) * dz + d.position.x - c.position.x
+      const z = Math.sin(r) * dx + Math.cos(r) * dz + d.position.z - c.position.z
+      const y = t.y - (cam.y - d.position.y) - c.position.y
+      const yaw = Math.atan2(-x, -z), pitch = Math.atan2(y, Math.hypot(x, z))
+      const [sy, cy, sp, cp] = [Math.sin(yaw / 2), Math.cos(yaw / 2), Math.sin(pitch / 2), Math.cos(pitch / 2)]
+      c.quaternion.set(cy * sp, sy * cp, -sy * sp, cy * cp)
+    }, [hand, target])
+  }
+  const trigger = async (hand = 'right') => {
+    await page.evaluate((h) => window.XRD.controllers[h].updateButtonValue('trigger', 1), hand)
+    await frames(3)
+    await page.evaluate((h) => window.XRD.controllers[h].updateButtonValue('trigger', 0), hand)
+    await frames(3)
+  }
+  const card = async (id) => {
+    await page.waitForFunction((want) => {
+      const { panel } = window.QUEST.probe()
+      return want ? panel && panel.id === want && panel.painted : !panel
+    }, id, { polling: 30, timeout: 8000 }).catch(async () => assert.fail(`expected card ${id}, got ${JSON.stringify((await probe()).panel)?.slice(0, 300)}`))
+    if (id) await page.waitForTimeout(420)
+  }
+  // Aims the ray at a button on the open card and pulls the trigger. `which` is an id or part of its label.
+  const press = async (which, hand) => {
+    const { panel } = await probe()
+    const hit = panel.hits.find((h) => h.id === which) || panel.hits.find((h) => h.text.includes(which))
+    assert.ok(hit, `card ${panel.id} has a button ${which}: ${panel.hits.map((h) => h.text || h.id).join(' / ')}`)
+    const u = (hit.x - panel.left) * panel.k - panel.w / 2
+    await pointAt(hand || 'right', { x: panel.x + panel.ux * u, y: panel.y + panel.h / 2 - (hit.y - panel.top) * panel.k, z: panel.z + panel.uz * u })
+    await frames(2)
+    await snap(`press-${which}`)
+    await trigger(hand)
+  }
+  // Stands the player in the middle of a cell, facing a direction (0 north, 1 east, 2 south, 3 west).
+  const stand = async (x, y, dir) => {
+    await engine(([cx, cy, d]) => {
+      Object.assign(S, { px: cx + 0.5, py: cy + 0.5, x: cx, y: cy, tw: null, lastArr: `${cx},${cy}` })
+      const turns = Math.round(angDiff(window.QUEST.probe().gaze, angOf(d)) / (Math.PI / 4))
+      window.XRD.turnBy = turns
+    }, [x, y, dir])
+    const turns = await engine(() => window.XRD.turnBy)
+    for (let i = 0; i < Math.abs(turns); i++) await turn(Math.sign(turns))
+  }
+  const turn = async (way) => {
+    await stick('right', way, 0)
+    await frames(3)
+    await stick('right', 0, 0)
+    await frames(3)
+  }
+  const walk = async (ms, x = 0, y = -1) => {
+    await stick('left', x, y)
+    await page.waitForTimeout(ms)
+    await stick('left', 0, 0)
+    await frames(2)
+  }
+  return { frames, probe, engine, stick, snap, pointAt, trigger, card, press, stand, turn, walk }
+}
+
+// Noise from the test's own polling, and from the bare dev server, while the page leaves for Home.
+const leaving = /Failed to load|404|UtilityScript/
+const near = (a, b, tolerance, message) => assert.ok(Math.abs(a - b) <= tolerance, `${message}: ${a} vs ${b}`)
+
+try {
+  // ---- phones and plain desktops: no button, no extra files
+
+  const asked = []
+  for (const [name, options] of [
+    ['desktop', { headset: false }],
+    ['phone', { headset: false, viewport: { width: 375, height: 667 } }],
+    // Chrome on Android reports immersive-vr for cardboard viewers.
+    ['Android phone', { headset: false, init: () => Object.defineProperty(navigator, 'xr', { configurable: true, value: { isSessionSupported: async () => true } }), viewport: { width: 375, height: 667 }, userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36' }],
+  ]) {
+    const { context, page, errors } = await openPage({ ...options, query: '' })
+    page.on('request', (request) => asked.push(request.url()))
+    await page.waitForTimeout(500)
+    assert.equal(await page.evaluate(() => typeof window.QUEST), 'undefined', `${name} never loads quest.js`)
+    assert.equal(await page.locator('#questGo, #questSide').count(), 0, `${name} has no Quest button`)
+    await page.locator('#go').click()
+    await page.waitForTimeout(250)
+    assert.ok(await page.locator('#view').evaluate((canvas) => canvas.toDataURL().length) > 8000, `${name} maze is drawn`)
+    assert.deepEqual(errors, [], name)
+    await context.close()
+  }
+  assert.ok(!asked.some((url) => /quest\.js|sw\.js/.test(url)))
+
+  // ---- start a session
+
+  const { context, page, errors } = await openPage({ query: '?quest=1&god=1' })
+  const vr = driver(page)
+  await page.locator('#questGo').waitFor()
+  assert.match(await page.locator('#questGo').textContent(), /Play in Quest/)
+  await page.locator('#questGo').click()
+  await page.waitForFunction(() => window.QUEST.active && window.QUEST.frames > 5)
+  let now = await vr.probe()
+  near(now.gaze, Math.PI / 2, 0.01, 'the player starts facing the way the maze does')
+  near(now.cam.y, 1.6, 0.01, 'eye height follows the headset')
+  await vr.card('cIntro')
+  await vr.frames(20)
+  await vr.snap('intro')
+  await vr.press('go')
+  await vr.card(null)
+  await vr.frames(20)
+  await vr.snap('hub')
+
+  // ---- walking, turning, walls
+
+  const at = () => vr.engine(() => ({ x: S.px, y: S.py, ang: S.ang }))
+  let from = await at()
+  await vr.walk(500)
+  let to = await at()
+  assert.ok(to.y - from.y > 0.25, 'stick forward walks the way the player looks')
+  near(to.x, from.x, 0.05, 'and not sideways')
+  from = to
+  await vr.walk(500, 0, 1)
+  assert.ok(from.y - (await at()).y > 0.25, 'stick back walks backwards')
+  await vr.stand(13, 13, 2)
+  from = await at()
+  await vr.walk(400, 1, 0)
+  assert.ok((await at()).x < from.x - 0.1, 'facing south, stick right steps west')
+
+  await vr.stand(13, 13, 2)
+  const before = (await vr.probe()).gaze
+  await vr.turn(1)
+  near((await vr.probe()).gaze - before, Math.PI / 4, 0.01, 'stick right turns right once per push')
+  await vr.turn(-1)
+  near((await vr.probe()).gaze, before, 0.01, 'stick left turns back')
+
+  // A head turned left with the stick still walks where the player looks.
+  await vr.engine(() => XRD.quaternion.set(0, Math.SQRT1_2, 0, Math.SQRT1_2))
+  await vr.frames(3)
+  near((await vr.probe()).gaze, before - Math.PI / 2, 0.01, 'turning the head left turns the view left')
+  from = await at()
+  await vr.walk(400)
+  assert.ok((await at()).x > from.x + 0.2, 'facing east after the head turn, forward walks east')
+  await vr.engine(() => XRD.quaternion.set(0, 0, 0, 1))
+  await vr.frames(3)
+
+  const wall = await vr.engine(() => {
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (MAP[y][x] === '.' && MAP[y + 1][x] === '#' && open(x, y - 1) && !ARTK[x + ',' + y]) return { x, y }
+    return null
   })
-  await vr.goto(`http://127.0.0.1:${port}/night-run/index.html?quest=mock`)
-  await vr.waitForFunction(() => window.NR && window.NR.S && window.QUEST)
-  await vr.locator('#questVr').waitFor({ timeout: 5000 })
-  assert.equal(await vr.locator('#questVr').textContent(), 'Play in Quest')
-  await vr.locator('#questVr').click()
-  await vr.waitForFunction(() => window.QUEST && window.QUEST.active)
-  const moved = await vr.evaluate(() => {
-    const s = window.NR.S
-    s.paused = false
-    s.px = 13.5
-    s.py = 13.5
-    s.x = 13
-    s.y = 13
-    const before = s.px
-    window.QUEST.tryMove(0.2, 0)
-    const afterOpen = s.px
-    s.px = 13.5
-    s.py = 13.5
-    window.QUEST.tryMove(-20, 0)
-    return { before, afterOpen, blocked: s.px }
+  await vr.stand(wall.x, wall.y, 2)
+  await vr.walk(1200)
+  to = await at()
+  assert.ok(to.y < wall.y + 1 && to.y > wall.y + 0.5, `walls stop the player (${to.y} in row ${wall.y})`)
+  now = await vr.probe()
+  near(now.dark, 0, 0.05, 'pressing against a wall does not darken the view')
+  await vr.snap('wall')
+  await vr.stand(13, 13, 2)
+  await vr.stick('left', 0, -1)
+  await page.waitForTimeout(350)
+  const still = (await vr.probe()).hands
+  await vr.frames(3)
+  const moving = (await vr.probe()).hands
+  still.forEach((hand, i) => near(Math.hypot(hand.x - moving[i].x, hand.z - moving[i].z), 0, 0.001, 'the hands stay with the player while walking'))
+  near(moving[1].z, 0.3, 0.06, 'and do not trail behind')
+  await vr.snap('walking-vignette')
+  await vr.stick('left', 0, 0)
+  await vr.stand(wall.x, wall.y, 2)
+  await vr.walk(1200)
+  // Leaning the real head through the wall darkens the view and does not move the body.
+  const lean = async (step) => {
+    for (let i = 0; i < 4; i++) {
+      await vr.engine((dz) => { XRD.position.z += dz }, step)
+      await vr.frames(2)
+    }
+    await page.waitForTimeout(700)
+  }
+  from = await at()
+  await lean(-0.2)
+  now = await vr.probe()
+  assert.ok(now.dark > 0.9, `a head inside a wall sees darkness, not the far side (${now.dark})`)
+  assert.match(now.toast, /Lean back/)
+  near((await at()).y, from.y, 0.12, 'leaning does not push the body through')
+  await lean(0.2)
+  near((await vr.probe()).dark, 0, 0.1, 'leaning back out brings the view back')
+
+
+  // Left alone in the middle of a cell, with a real step taken in the room, the body follows.
+  await vr.stand(13, 13, 2)
+  from = await at()
+  for (let i = 0; i < 3; i++) { await vr.engine(() => { XRD.position.x += 0.1 }); await vr.frames(2) }
+  near(from.x - (await at()).x, 0.3 / 1.8, 0.03, 'a real step to the right moves the body too')
+
+  // ---- dead ends and clues
+
+  const clue = await vr.engine(() => {
+    const a = ART.find((entry) => !entry.secret)
+    const d = [0, 1, 2, 3].find((i) => open(a.x + DX[i], a.y + DY[i]) && trapAt(a.x + DX[i], a.y + DY[i]) < 0)
+    return { ...a, fromX: a.x + DX[d], fromY: a.y + DY[d], dir: (d + 2) % 4 }
   })
-  assert.ok(moved.afterOpen > moved.before, 'Quest locomotion moves in an open corridor')
-  assert.ok(moved.blocked > 12, 'Quest locomotion cannot walk through maze walls')
-  assert.deepEqual(vrErrors, [])
-  await vr.close()
+  await vr.stand(clue.fromX, clue.fromY, clue.dir)
+  await vr.frames(4)
+  await vr.snap('clue-ahead')
+  await vr.stick('left', 0, -1)
+  await vr.card('cArt')
+  await vr.stick('left', 0, 0)
+  await vr.frames(8)
+  await vr.snap('clue-card')
+  const cardText = await page.locator('#cArt').innerText()
+  for (const part of [clue.claim, clue.reason, clue.source]) assert.ok(cardText.includes(part), `the clue card shows: ${part}`)
+  now = await vr.probe()
+  assert.ok(await vr.engine((id) => JR.has(id), clue.id), 'the clue is saved to the journal')
+  near(Math.hypot(now.panel.x - now.cam.x, now.panel.z - now.cam.z), 1.5, 0.1, 'the card stands at arm\'s length')
+  // The card stays put in the maze: a glance to the side must not drag it along.
+  await vr.engine(() => XRD.quaternion.set(0, Math.sin(0.25), 0, Math.cos(0.25)))
+  await vr.frames(5)
+  const glance = (await vr.probe()).panel
+  near(glance.x, now.panel.x, 0.001, 'the card is not locked to the head')
+  await vr.engine(() => XRD.quaternion.set(0, 0, 0, 1))
+  await vr.press('artB')
+  await vr.card(null)
+
+  // ---- cracked wall, reason gate
+
+  const beside = (letter) => vr.engine((c) => {
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (MAP[y][x] === c) for (let i = 0; i < 4; i++) {
+      const nx = x - DX[i], ny = y - DY[i]
+      if (open(nx, ny) && trapAt(nx, ny) < 0) return { x: nx, y: ny, dir: i, gx: x, gy: y }
+    }
+    return null
+  }, letter)
+  const crack = await beside('K')
+  await vr.stand(crack.x, crack.y, crack.dir)
+  await vr.snap('cracked-wall')
+  await vr.pointAt('right', { x: (crack.gx + 0.5) * 1.8, y: 1.3, z: (crack.gy + 0.5) * 1.8 })
+  await vr.frames(2)
+  await vr.trigger()
+  assert.ok(await vr.engine(({ gx, gy }) => open(gx, gy), crack), 'the trigger breaks a cracked wall')
+  await vr.frames(4)
+  await vr.snap('cracked-wall-open')
+
+  const gate = await beside('R')
+  await vr.engine(({ gx, gy }) => S.found.add(GATEK[`${gx},${gy}`].art), gate)
+  await vr.stand(gate.x, gate.y, gate.dir)
+  await vr.snap('gate')
+  await vr.stick('left', 0, -1)
+  await vr.card('cRG')
+  await vr.stick('left', 0, 0)
+  await vr.frames(8)
+  await vr.snap('gate-card')
+  const answer = (ok) => vr.engine((want) => [...document.querySelectorAll('#rgO .gopt')].find((b) => b.dataset.ok === want).textContent, ok)
+  await vr.press(await answer('0'))
+  await vr.card('cRG')
+  assert.ok(!(await vr.engine(({ gx, gy }) => open(gx, gy), gate)), 'a wrong reason keeps the gate shut')
+  await vr.frames(8)
+  await vr.snap('gate-wrong')
+  await vr.press(await answer('1'))
+  await vr.card(null)
+  assert.ok(await vr.engine(({ gx, gy }) => open(gx, gy), gate), 'the right reason opens it')
+  await vr.frames(10)
+  await vr.snap('gate-open')
+
+  // ---- district goal and evidence chain
+
+  await vr.engine((d) => {
+    const q = GOALS.find((goal) => goal.d === d)
+    S.found.add(CPREF[d][0])
+    goalCard(q)
+  }, 2)
+  await vr.card('cGoal')
+  await vr.frames(8)
+  await vr.snap('goal')
+  await vr.press('goalB')
+  await vr.card('cCh')
+  await vr.frames(8)
+  await vr.snap('chain')
+  for (let i = 0; i < 12 && !(await vr.engine(() => CH.win)); i++) {
+    const tile = await vr.engine(() => { const t = CH.tiles.find((entry) => entry[1] === CH.f.indexOf(0) && !entry[2]); return t ? t[0] : null })
+    if (!tile) break
+    await vr.press(tile)
+    await page.waitForTimeout(700)
+  }
+  await vr.frames(8)
+  await vr.snap('chain-done')
+
+  assert.equal(await vr.engine(() => PG.stars[2]), await vr.engine(() => CPREF[2][0]), 'the chain earns the district star')
+  await vr.press('chX')
+  await vr.card(null)
+
+  // ---- Star Tower: place the parts, then turn a crank by dragging the ray around it
+
+  await vr.engine(() => { PG.parts = [...PIDS]; PG.partsOn = 1; openFT() })
+  await vr.card('cFT')
+  await vr.frames(12)
+  await vr.snap('star-tower')
+  for (let i = 0; i < 6; i++) {
+    await vr.press('Tap to place')
+    await page.waitForTimeout(350)
+  }
+  assert.ok(await vr.engine(() => allPlaced()), 'every part can be placed')
+  await page.waitForFunction(() => $('ftMsg').style.display === 'flex', null, { timeout: 8000 })
+  await vr.frames(12)
+  await vr.snap('star-tower-claim')
+  await vr.press('ftMB')
+  await page.waitForFunction(() => FT.st === 'try')
+  await vr.frames(12)
+  const crank = await vr.engine(() => ({ i: FT.tc, v: FT.c[FT.tc].v }))
+  const { panel: tower } = await vr.probe()
+  const wheel = await vr.engine((i) => { const r = $('ftc' + i).querySelector('canvas').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.5, r: r.width * 0.3 } }, crank.i)
+  const onCard = (x, y) => {
+    const u = (x - tower.left) * tower.k - tower.w / 2
+    return { x: tower.x + tower.ux * u, y: tower.y + tower.h / 2 - (y - tower.top) * tower.k, z: tower.z + tower.uz * u }
+  }
+  await vr.pointAt('right', onCard(wheel.x + wheel.r, wheel.y))
+  await vr.frames(2)
+  await vr.engine(() => XRD.controllers.right.updateButtonValue('trigger', 1))
+  await vr.frames(3)
+  for (let a = 1; a <= 6; a++) await vr.pointAt('right', onCard(wheel.x + Math.cos(a * 0.35) * wheel.r, wheel.y + Math.sin(a * 0.35) * wheel.r))
+  await vr.frames(3)
+  const turned = await vr.engine((i) => FT.c[i].v, crank.i)
+  await vr.snap('star-tower-crank')
+  await vr.engine(() => XRD.controllers.right.updateButtonValue('trigger', 0))
+  await vr.frames(3)
+  assert.ok(Math.abs(turned - crank.v) > 0.03, `dragging the ray turns the crank (${crank.v} to ${turned})`)
+  await vr.press('ftX')
+  await vr.card(null)
+
+  // ---- things to tap, and getting hit
+
+  await vr.stand(13, 13, 2)
+  await vr.engine(() => { S.robbers.length = 0; S.robbers.push({ sx: 13, sy: 15, x: 13, y: 15, px: 13.5, py: 15.5, gone: 0, hold: 60, amb: 1 }) })
+  await vr.frames(4)
+  await vr.snap('robber')
+  now = await vr.probe()
+  await vr.pointAt('right', now.sprites.find((entry) => entry.kind === 'robber'))
+  await vr.frames(3)
+  assert.equal((await vr.probe()).aim?.kind, 'robber', 'the ray finds the robber')
+  await vr.trigger()
+  assert.ok(await vr.engine(() => S.robbers.every((r) => r.gone)), 'the trigger sends the robber away')
+  await vr.engine(() => { S.robbers.length = 0 })
+  assert.ok(await vr.engine(() => { S.lit.delete(0); return !S.lit.has(0) }))
+  await vr.frames(3)
+  await vr.pointAt('right', (await vr.probe()).sprites.find((entry) => entry.kind === 'lamp' && entry.dist < 3))
+  await vr.frames(3)
+  await vr.trigger()
+  assert.ok(await vr.engine(() => S.lit.has(0)), 'the trigger lights a lamp')
+
+  // A hit bumps the player back. In a headset that must be a blink, never a slide or a spin.
+  await vr.stand(13, 15, 2)
+  await vr.engine(() => { Q.delete('god'); S.inv = 0; S.hist = [{ x: 13, y: 14 }]; window.seen = []; hit('Ouch!'); Q.set('god', '1') })
+  const track = []
+  for (let i = 0; i < 6; i++) { await vr.frames(1); const p = await vr.probe(); track.push([p.cam.z, p.gaze, p.blink]) }
+  near(track.at(-1)[0], 14.5 * 1.8, 0.05, 'the bump lands one cell back')
+  assert.ok(new Set(track.map((row) => row[0].toFixed(3))).size <= 2, 'the bump is a single jump, not a slide')
+  assert.ok(track.every((row) => Math.abs(row[1] - track[0][1]) < 0.001), 'the bump does not turn the view')
+  assert.ok(track.some((row) => row[2] > 0.4), 'the jump is covered by a blink')
+  await vr.snap('hit')
+
+  // ---- menu, map, journal, comfort settings
+
+  const menuButton = async () => {
+    await vr.engine(() => XRD.controllers.right.updateButtonValue('b-button', 1))
+    await vr.frames(3)
+    await vr.engine(() => XRD.controllers.right.updateButtonValue('b-button', 0))
+    await vr.frames(3)
+  }
+  await menuButton()
+  await vr.card('questMenu')
+  await vr.frames(8)
+  await vr.snap('menu')
+  from = await at()
+  await vr.walk(300)
+  assert.deepEqual(await at(), from, 'the menu pauses walking')
+  await vr.press('Turn size')
+  await vr.press('Darker edges')
+  assert.deepEqual(await vr.engine(() => JSON.parse(localStorage.getItem('nightrun.quest.v1'))), { vignette: false, snap: 30 })
+  await menuButton()
+  await vr.card(null)
+  const g0 = (await vr.probe()).gaze
+  await vr.turn(1)
+  near((await vr.probe()).gaze - g0, Math.PI / 6, 0.01, 'the smaller turn size applies')
+  await vr.turn(-1)
+  await menuButton()
+  await vr.card('questMenu')
+  await vr.press('Turn size')
+  await vr.press('Darker edges')
+  await vr.press('Map')
+  await vr.card('mapBig')
+  await vr.frames(10)
+  await vr.snap('map')
+  await vr.press('mx')
+  await vr.card(null)
+  await menuButton()
+  await vr.card('questMenu')
+  await vr.press('Journal')
+  await vr.card('jr')
+  await vr.frames(8)
+  await vr.snap('journal')
+  if ((await vr.probe()).panel.scrolls) {
+    await vr.stick('right', 0, 1)
+    await page.waitForTimeout(400)
+    await vr.stick('right', 0, 0)
+    await vr.frames(4)
+    assert.ok(await vr.engine(() => [...document.querySelectorAll('#jr, #jr *')].some((el) => el.scrollTop > 20)), 'the right stick scrolls a long card')
+    await vr.snap('journal-scrolled')
+  }
+  await vr.press('jx')
+  await vr.card(null)
+
+  // ---- the headset pausing the app, and putting the controllers down
+
+  await vr.engine(() => XRD.updateVisibilityState('visible-blurred'))
+  await vr.frames(3)
+  const t0 = await vr.engine(() => S.t)
+  await vr.stick('left', 0, -1)
+  await vr.frames(8)
+  assert.equal(await vr.engine(() => S.t), t0, 'the maze stops while a system menu is open')
+  await vr.stick('left', 0, 0)
+  await vr.engine(() => XRD.updateVisibilityState('visible'))
+  await vr.frames(4)
+  assert.ok((await vr.engine(() => S.t)) > t0, 'and carries on afterwards')
+  await vr.engine(() => { XRD.controllers.left.connected = false; XRD.controllers.right.connected = false })
+  await page.waitForTimeout(2200)
+  await vr.frames(3)
+  const t1 = await vr.engine(() => S.t)
+  await vr.frames(8)
+  assert.equal(await vr.engine(() => S.t), t1, 'robbers and traps wait while there are no controllers')
+  assert.match((await vr.probe()).toast, /Pick up your controllers/)
+  await vr.snap('no-controllers')
+  await vr.engine(() => { XRD.controllers.left.connected = true; XRD.controllers.right.connected = true })
+  await vr.frames(4)
+
+  // ---- facing forward again
+
+  await vr.engine(() => XRD.recenter())
+  await vr.frames(4)
+  now = await vr.probe()
+  near(now.lean.x, 0, 0.02, 'the headset\'s own recentre keeps the player in the corridor')
+
+  // ---- helping the man, the inn, and winning
+
+  const inn = await vr.engine(() => {
+    S.phase = 2; S.tv++
+    const i = [0, 1, 2, 3].find((d) => open(INN.x - DX[d], INN.y - DY[d]))
+    return { x: INN.x - DX[i], y: INN.y - DY[i], dir: i }
+  })
+  await vr.stand(inn.x, inn.y, inn.dir)
+  await vr.snap('inn')
+  await vr.stick('left', 0, -1)
+  await vr.card('cStory')
+  await vr.stick('left', 0, 0)
+  await vr.frames(8)
+  await vr.snap('story')
+  await vr.press('storyB')
+  await vr.card('cInn')
+  await vr.frames(8)
+  await vr.snap('inn-card')
+  await vr.press('payB')
+  await vr.card('cStory')
+  await vr.press('storyB')
+  await vr.card('cEnd')
+  await vr.frames(12)
+  await vr.snap('win')
+  now = await vr.probe()
+  assert.match(await page.locator('#cEnd').innerText(), /Good job!/)
+  assert.ok(now.panel.hits.some((h) => h.text.includes('Home')))
+  assert.deepEqual(errors, [])
+  // The page leaves for Silver City Home part way through the press.
+  await Promise.all([page.waitForURL(`${base}/`), vr.press('Home').catch(() => {})])
+  assert.deepEqual(errors.filter((error) => !leaving.test(error)), [])
+  await context.close()
+
+  // ---- one controller, then hands
+
+  {
+    const { context, page, errors } = await openPage({ query: '?quest=1&god=1' })
+    const vr = driver(page)
+    const at = () => vr.engine(() => ({ x: S.px, y: S.py }))
+    await page.locator('#questSide').waitFor()
+    await page.evaluate(() => { XRD.controllers.left.connected = false })
+    // Started from the maze itself, with the side button.
+    await page.locator('#go').click()
+    await page.locator('#questSide').click()
+    await page.waitForFunction(() => window.QUEST.active && window.QUEST.frames > 5)
+    await vr.card(null)
+    const from = await at()
+    await vr.stick('right', 0, -1)
+    await page.waitForTimeout(400)
+    await vr.stick('right', 0, 0)
+    assert.ok((await at()).y > from.y + 0.15, 'one controller can walk')
+    const before = (await vr.probe()).gaze
+    await vr.turn(1)
+    near((await vr.probe()).gaze - before, Math.PI / 4, 0.01, 'one controller can turn')
+    await vr.snap('one-controller')
+    await page.evaluate(() => { XRD.primaryInputMode = 'hand' })
+    await page.waitForTimeout(1900)
+    assert.match((await vr.probe()).toast, /Pick up your controllers/, 'hands alone cannot walk, and the game says so')
+
+    // Taking the headset to its home menu and closing the app ends the session: back to Silver City Home.
+    await Promise.all([page.waitForURL(`${base}/`), page.evaluate(() => { XRD.activeSession?.end() }).catch(() => {})])
+    assert.deepEqual(errors.filter((error) => !leaving.test(error)), [])
+    await context.close()
+  }
+
+  // ---- a headset that refuses the session leaves a playable page
+
+  {
+    const { context, page, errors } = await openPage({ init: () => { navigator.xr.requestSession = async () => { throw new DOMException('no', 'NotAllowedError') } } })
+    await page.locator('#questGo').click()
+    await page.waitForFunction(() => /Could not start VR/.test($('toast').textContent))
+    await page.locator('#go').click()
+    await page.waitForTimeout(200)
+    assert.equal(await page.evaluate(() => window.QUEST.active || S.paused), false)
+    assert.deepEqual(errors, [])
+    await context.close()
+  }
+
+  // ---- the installed app: straight into VR, and Home stays inside it
+
+  {
+    const { context, page, errors } = await openPage({ init: () => { window.getDigitalGoodsService = async () => { throw new Error('no billing') } } })
+    const vr = driver(page)
+    await page.waitForFunction(() => window.QUEST?.active, null, { timeout: 8000 })
+    await vr.card('cIntro')
+    await vr.press('go')
+    await vr.card(null)
+    await vr.walk(300)
+    await vr.engine(() => { $('cEnd').style.display = 'block'; S.paused = true; S.done = true })
+    await vr.card('cEnd')
+    await vr.press('Home')
+    await vr.card('cIntro')
+    assert.ok(await vr.engine(() => window.QUEST.active && S.x === START.x && S.y === START.y), 'Home restarts at the hub without leaving the app')
+    near((await vr.probe()).gaze, Math.PI / 2, 0.01, 'and faces the first road again')
+    assert.deepEqual(errors, [])
+    await context.close()
+  }
+
+  // ---- the built site: offline play, and nothing extra for Silver City Home
+
+  {
+    const built = mkdtempSync(join(tmpdir(), 'night-run-site-'))
+    await build({ root, logLevel: 'error', build: { outDir: built, emptyOutDir: true } })
+    const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' }
+    const site = createHttpServer((request, response) => {
+      const path = join(built, normalize(decodeURIComponent(request.url.split('?')[0])))
+      if (!path.startsWith(built) || !existsSync(path)) { response.writeHead(404).end(); return }
+      response.writeHead(200, { 'Content-Type': types[extname(path)] || 'application/octet-stream' }).end(readFileSync(path))
+    })
+    await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve))
+    const origin = `http://127.0.0.1:${site.address().port}`
+    const homeWorker = readFileSync(join(built, 'sw.js'), 'utf8')
+    assert.match(homeWorker, /night-run\/index\.html/)
+    assert.doesNotMatch(homeWorker, /night-run\/(quest\.js|sw\.js|privacy\.html)/, 'phones do not download Quest files')
+
+    const { context, page, errors } = await openPage({ serviceWorkers: 'allow' })
+    await page.goto(`${origin}/night-run/index.html?quest=1`)
+    await page.evaluate(async () => { await caches.open('someone-elses-cache'); await navigator.serviceWorker.ready })
+    await page.waitForFunction(() => navigator.serviceWorker.controller)
+    const kept = await page.evaluate(async () => (await (await caches.open('night-run-quest-v1')).keys()).map((request) => new URL(request.url).pathname))
+    for (const file of readdirSync(join(built, 'night-run/assets'))) assert.ok(kept.includes(`/night-run/assets/${file}`), `${file} is saved for offline play`)
+    assert.ok(await page.evaluate(() => caches.has('someone-elses-cache')), 'other caches on this site are left alone')
+
+    site.closeAllConnections()
+    await new Promise((resolve) => site.close(resolve))
+    errors.length = 0
+    await page.goto(`${origin}/night-run/index.html?quest=1`)
+    await page.locator('#questGo').click()
+    const vr = driver(page)
+    await vr.card('cIntro')
+    await vr.frames(10)
+    await vr.snap('offline')
+    await vr.press('go')
+    await vr.card(null)
+    assert.ok(await page.evaluate(() => [...Object.values(SPR), ...Object.values(ICON)].every((im) => im.tagName === 'CANVAS' || im.naturalWidth > 0)), 'every picture loads offline')
+    assert.deepEqual(errors.filter((error) => !/ERR_CONNECTION_REFUSED/.test(error)), [])
+    await context.close()
+    rmSync(built, { recursive: true, force: true })
+  }
 } finally {
   await browser.close()
   await server.close()
 }
-
 console.log('check-quest-vr: ok')
