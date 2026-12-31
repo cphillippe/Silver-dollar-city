@@ -1,125 +1,131 @@
 # Night Run on Meta Quest
 
-This folder is the store-readiness pack for **Night Run**, the Silver City night maze, as an installable Meta Quest app. Nothing here submits the app or creates a paid account.
+Everything needed to turn **Night Run**, the Silver City night maze, into an installable Meta Quest app and submit it. Nothing here submits the app, creates an account, or costs money.
 
-Phone and desktop Night Run stay at:
+| | URL (works once this is on `main` and Pages has deployed) |
+| --- | --- |
+| Quest mode | `https://cphillippe.github.io/Silver-dollar-city/night-run/index.html?quest=1` |
+| Privacy policy | `https://cphillippe.github.io/Silver-dollar-city/night-run/privacy.html` |
+| Phone and desktop maze, unchanged | `https://cphillippe.github.io/Silver-dollar-city/night-run/index.html` |
 
-`https://cphillippe.github.io/Silver-dollar-city/night-run/index.html`
+## Play it in the Quest Browser
 
-Quest Browser / packaged start URL (opens Quest mode):
+1. On the Quest 2, open **Browser** and go to the Quest mode URL.
+2. Press **Play in Quest** and allow VR.
 
-`https://cphillippe.github.io/Silver-dollar-city/night-run/index.html?quest=1`
+| Control | What it does |
+| --- | --- |
+| Left stick | Walk |
+| Right stick left/right | Turn 45° (30° in the menu) |
+| Right stick up/down | Scroll a long card |
+| Trigger | Press a button on a card, or tap a robber, lamp, coin, clue or cracked wall |
+| B or Y | Menu: map, journal, comfort choices, start over, Home |
+| Press a stick in | Face forward again |
 
-Privacy policy (must stay live over HTTPS before Store submit):
+One controller is enough: its stick walks and turns. Hands can press buttons but cannot walk, so the game asks for controllers.
 
-`https://cphillippe.github.io/Silver-dollar-city/night-run/privacy.html`
+Leaving VR in the Browser goes to Silver City Home. In the installed app, Home goes to Night Run's own first screen, because Silver City is outside the app and would open in a separate browser window.
 
-Those Pages URLs work only after this change is on `main` and GitHub Pages has deployed.
+## Build the app
 
-## What was verified in code
+Uses Meta's own tool, `@meta-quest/bubblewrap-cli` 1.24.1. It needs Node, and it offers to download its own Java 17 and Android tools the first time. `node scripts/quest-pwa.mjs` prints these steps.
 
-Night Run (`public/night-run/index.html` + `quest.js`):
-
-- No accounts, ads, analytics, or developer game server
-- Progress stays in `localStorage` keys `nightrun.journal.v1` and `nightrun.progress.v1`
-- WebXR head and controller poses are used only in the live session
-- Sounds and optional `navigator.vibrate` stay on the device
-- The public host still receives ordinary HTTPS requests for the maze files
-
-The privacy page matches that. Silver City’s in-app `PRIVACY_POLICY_URL` is still the placeholder `https://example.com/silver-city-privacy` and is **not** the Night Run Store URL.
-
-## Try it on a Quest 2 before packaging
-
-1. Put on the Quest 2 and open **Browser**.
-2. Go to `https://cphillippe.github.io/Silver-dollar-city/night-run/index.html?quest=1` after Pages deploy. Until then, use a local HTTPS preview of this branch.
-3. Tap **Play in Quest**.
-4. Left stick walks. Right stick snap-turns. Trigger uses the floating panel, pops a nearby robber, or lights a nearby lamp.
-5. Artifact cards show Claim, Reason, and Source on the floating panel. The win card shows **Good job!**
-6. **Home** ends VR and returns to Silver City Home.
-
-Known limits:
-
-- Star Tower cranks are still a 2D panel; VR shows the panel and its buttons
-- GitHub project Pages cannot host Digital Asset Links at the origin root (see below)
-- Store art and five 2560×1440 screenshots still have to be captured from a real headset session
-
-## Packaging commands
-
-Official path as of Meta’s 14 Dec 2026 docs: `@meta-quest/bubblewrap-cli` (`ovr-platform-util create-pwa` is the older tool).
+**1. Describe the app.** The folder must be outside this repo.
 
 ```bash
-node scripts/quest-pwa.mjs --check
-node scripts/quest-pwa.mjs
+npm install --global @meta-quest/bubblewrap-cli@1.24.1
+bubblewrap doctor
+node scripts/quest-pwa.mjs project ~/night-run-quest
 ```
 
-Then, on Bill’s machine, after the manifest is live:
+**2. Make the signing key, once.** Back up the file and the password. Every update must use the same key, and a lost key cannot be replaced. Never commit it.
 
 ```bash
-npm install --global @meta-quest/bubblewrap-cli
-mkdir -p "$HOME/night-run-quest-pwa" && cd "$HOME/night-run-quest-pwa"
-bubblewrap init --manifest=https://cphillippe.github.io/Silver-dollar-city/night-run/manifest.webmanifest --metaquest
+cd ~/night-run-quest
+keytool -genkeypair -v -keystore android.keystore -alias android -keyalg RSA -keysize 2048 -validity 10000
+keytool -list -v -keystore android.keystore -alias android
 ```
 
-Init choices:
-
-- App mode: **immersive**
-- Package id: `city.silver.nightrun.quest`
-- Display: **standalone**
-- Horizon Billing: **no**
-- Signing: Bill’s own keystore, stored offline
+**3. Publish Digital Asset Links.** Print the file from this repo with the SHA256 line from step 2:
 
 ```bash
-keytool -list -v -keystore /path/to/your.keystore -alias android
-bubblewrap fingerprint add <SHA256>
+node scripts/quest-pwa.mjs assetlinks <SHA256>
+```
+
+It must be served at `https://cphillippe.github.io/.well-known/assetlinks.json`, the root of the site. This repo can only publish under `/Silver-dollar-city/`, so it needs one of:
+
+- a public repo named `cphillippe.github.io` with GitHub Pages on, holding `.well-known/assetlinks.json` and an empty `.nojekyll` file (free, and the simplest), or
+- a custom domain for this site. Then set `NIGHT_RUN_SITE` when running step 1.
+
+**Without this file the installed app will not open.**
+
+**4. Build.** The site must already be live, because the tool downloads the manifest and icons from it.
+
+```bash
+cd ~/night-run-quest
+bubblewrap update --skipVersionUpgrade
+node <this repo>/scripts/quest-pwa.mjs patch ~/night-run-quest
 bubblewrap build
-adb install -r app-release-signed.apk
 ```
 
-Do not commit the keystore, passwords, or APK.
+`patch` is needed because Bubblewrap 1.24.1 targets Android SDK 32 on Quest, where the Store wants 34, and it asks for a hand-tracking permission the game does not use.
 
-### Digital Asset Links
+For each later upload, run step 1 again with `--version 2`, `3` and so on, then step 4. Changes to the game itself reach the installed app through the website without a new build.
 
-Meta requires `https://<origin>/.well-known/assetlinks.json`. For this site the origin is `https://cphillippe.github.io`, so the file must be:
+## Sideload it on a Quest 2
 
-`https://cphillippe.github.io/.well-known/assetlinks.json`
+1. In the Meta Horizon phone app, turn on **Developer Mode** for the headset. This needs a Meta developer account.
+2. Connect the headset by USB and accept **Allow USB debugging** inside it.
+3. Install Android platform tools. `adb devices` should list the headset.
+4. `adb install -r ~/night-run-quest/app-release-signed.apk`
+5. In the headset, open the app library, filter by **Unknown Sources**, and open **Night Run**.
 
-A file under `/Silver-dollar-city/.well-known/` is not enough. Bill must publish it from the `cphillippe.github.io` user-site repo, or put Night Run on a custom domain this project can serve. Template: `docs/quest-store/assetlinks.template.json`.
+If it does not open, or a browser bar shows, the asset links file is missing or has the wrong fingerprint.
 
-## Sideload on Quest 2
+## What has been tested, and what has not
 
-1. Turn on Developer Mode for the headset in the Meta Horizon phone app.
-2. Connect the Quest 2 with USB and allow USB debugging.
-3. Install Android platform tools so `adb devices` lists the headset.
-4. `adb install -r app-release-signed.apk`
-5. In the headset library, open **Unknown Sources** and launch Night Run.
-6. Confirm it enters the maze, walls block walking, a clue card is readable, and Home / system exit leaves the session.
+`node scripts/check-quest-vr.mjs` plays Quest mode in IWER, Meta's emulator of a Quest 2. It covers walking, turning, walls, leaning into walls, clues, gates, cracked walls, the evidence chain, Star Tower cranks, robbers, being hit, the menu, pausing, winning, leaving, one controller, the installed-app launch and offline play. The APK steps above were also run through to a signed build with a throwaway key against a local copy of the site.
 
-If the app opens a browser bar or fails to launch, Digital Asset Links did not verify.
+**Nothing has run on a real headset yet.** Check these there:
 
-## Store listing copy (draft)
+- [ ] Steady 72 fps, using OVR Metrics Tool. Look hardest at the hub, the long corridors, and an open Star Tower card
+- [ ] Walking and turning feel comfortable for ten minutes
+- [ ] The smallest text on the clue, journal and Star Tower cards is easy to read
+- [ ] The drawn controllers and pointing rays line up with the real ones
+- [ ] B/Y, stick press, triggers and vibration all work
+- [ ] Playing seated and standing both give a sensible eye height
+- [ ] The Meta button pauses the game, and it carries on afterwards
+- [ ] Taking the headset off and putting it back on
+- [ ] Holding the Meta button to recentre
+- [ ] Sound plays
+- [ ] The installed app opens straight into VR, including with Wi-Fi off after the first run
 
-Use these fields in Developer Dashboard. Do not add “VR”, prices, or other-platform headset names.
+## Store listing draft
 
 | Field | Draft |
 | --- | --- |
 | Name | Night Run |
-| Short description | Walk a night maze, help the hurt man, and find hidden clues. |
-| Long description | Night Run is a first-person maze from Silver City. Walk the night roads, help the hurt man, pay the innkeeper, and find hidden evidence clues. Each clue shows a claim, a reason, and a source. On Meta Quest you stand in the maze, look around, walk with the left stick, and snap-turn with the right stick. |
-| Search keywords | maze, night, clues, Samaritan, Silver City |
+| Short description | Walk a giant night maze, help the hurt man, and find hidden clues. |
+| Long description | Step into a giant maze at night. Follow the glowing roads, light the lamps, dodge robbers, and find the hurt man who needs your help. Hidden in dead ends and behind cracked walls are clues from history. Each one gives a claim, a reason and a source, so you can check it yourself. Use what you find to open reason gates, build evidence chains and turn the cranks of the Star Tower. Built for families, with snap turning, comfort settings and one-controller play. No ads, no accounts, no purchases. |
+| Search keywords | maze, night, clues, puzzle, family, Bible, Good Samaritan, history |
 | Category | Games |
-| Pricing | Free |
-| Privacy policy URL | `https://cphillippe.github.io/Silver-dollar-city/night-run/privacy.html` |
-| Website URL | `https://cphillippe.github.io/Silver-dollar-city/night-run/index.html` |
-| Support | Bill must supply a live support URL or email he owns |
+| Price | Free |
+| Play modes | Sitting, Standing |
+| Input | Touch controllers |
+| Headsets | Quest 2, Quest Pro, Quest 3, Quest 3S |
+| Internet | Needed for the first run only |
+| Comfort | Moderate suggested: smooth walking with snap turning |
+| Website | The phone and desktop URL above |
+| Privacy policy | The privacy URL above |
+| Support | **Bill to supply** an email or page |
 
-### Age rating notes
+### Age rating and age group
 
-Complete the IARC questionnaire in Dashboard. Suggested answers from the current build:
+These are two separate forms. Suggested answers from what the game does today:
 
-- Cartoon robbers and a hurt traveler; no gore
-- No chat, no user-generated content, no ads, no in-app purchases
-- Faith / Bible-story theme (Good Samaritan, Luke 10)
-- Intended as a family maze; Bill still self-certifies the Store age group (Quest 2 is 13+)
+- **IARC rating questionnaire**: mild cartoon peril (masked robbers with clubs who take a gem or bump the player, and an injured traveller; no blood). Religious theme. No chat, user content, ads, purchases, gambling or location.
+- **Self-certified age group**: required, and Bill's decision. Quest 2 and 3 allow ages 10 and up with parent-managed accounts; only the original Quest and Quest Pro start at 13. A family maze fits **Mixed ages**. That choice requires Meta's Get Age Category API only if an app uses Platform SDK features, and Night Run uses none. Meta does not allow apps for children under 10.
+- **Data Use Checkup**: no Platform SDK features and no user data collected.
 
 ## Required art sizes
 
@@ -139,85 +145,65 @@ From Meta’s asset design guidelines (updated 11 Dec 2026). Capture screenshots
 | Screenshots | five unique, 2560×1440 | 24-bit PNG |
 | Trailer (optional) | 16:9, 1080p–2K, ≤ 2 min | MP4 H.264/AAC |
 
-PWA launcher icons already in the repo: `public/night-run/icons/icon-192.png`, `icon-512.png`, `icon-512-maskable.png`. Store cover art is not generated here; Bill still needs final branded covers with the exact title **Night Run**.
+Ready: `public/night-run/icons/icon-512.png` meets the store Icon row (512×512, 24-bit, square corners). Everything else in the table is still to be made, with the exact title **Night Run** on the covers.
 
 ## VRC checklist
 
-Source: [Meta Horizon Store VRC guidelines](https://developers.meta.com/vr/resources/publish-quest-req/), updated 15 Dec 2026. “Meet” means the current web/PWA build is aimed at the requirement. Headset review is still required.
+From Meta's [Virtual Reality Check guidelines](https://developers.meta.com/vr/resources/publish-quest-req/), updated 15 December 2026. **Met** means shown by a test or by inspecting the built APK. **Headset** means built for it but only a real Quest can prove it. **Bill** means it waits on an account, artwork or decision.
 
-### Packaging
+### Required
 
-| VRC | Required | Status |
+| VRC | Status | Why |
 | --- | --- | --- |
-| Packaging.1 release manifest | Yes | Bubblewrap generates the Android manifest. Bill must set target SDK 34 as Meta’s packaging page says. |
-| Packaging.2 APK signature v2 | Yes | `bubblewrap build` signs the APK. Bill keeps the key. |
-| Packaging.3 no unsupported Android features | Yes | PWA wrapper; no extra device features requested by Night Run. |
-| Packaging.4 supported SDK/engine | Yes | WebXR in Quest Browser / TWA. Confirm at submit time. |
-| Packaging.5 size &lt; 1 GB | Yes | Maze assets are small. |
-| Packaging.6 64-bit | Yes | Bubblewrap Quest package. Confirm the built APK. |
+| Packaging.1 release manifest | Met | Inspected: SDK 34, minimum 32, VR launcher category, supported headsets, hidden from recents, automatic install location. Meta's upload tool makes the final check |
+| Packaging.2 signature v2 | Met | The test build verified with v2 and v3 signatures |
+| Packaging.3 no unsupported Android features | Met | Only head tracking is required |
+| Packaging.4 supported SDK | Met | Meta's current Bubblewrap release and WebXR in the Quest Browser |
+| Packaging.5 under 1 GB | Met | APK is about 0.4 MB |
+| Packaging.6 64-bit | Met | The APK has no native code, so no 32-bit code |
+| Performance.1 refresh rate | **Headset** | Asks for 72 Hz. One wall mesh, a few draw calls per eye, no post-processing. Not measured |
+| Performance.3 graphics within 4 seconds, or a loading indicator | **Headset** | Opens straight into the maze, and from saved files after the first run |
+| Functional.1 no crashes or freezes | **Headset** | No errors in a full emulated playthrough |
+| Functional.2 pause on request | Met | Robbers, traps and walking stop whenever the session is not in front |
+| Functional.3 never stuck | Met | Every card has a way out, and the menu always offers Start over and Home |
+| Functional.4 no lost data | Met | Clues, gates, stars and settings are saved as they happen. The current walk restarts, as on the phone |
+| Functional.5 position and orientation tracking | Met | Real steps and leaning move the view; a head inside a wall sees black |
+| Functional.6 no other platforms' hardware | Met | None in the game |
+| Functional.9 reset forward | Met | Press a stick in, use the menu, or hold the Meta button |
+| Functional.12 several users | **Headset** | Saves belong to each headset account's own browser data |
+| Functional.14 passthrough launch | Does not apply | Night Run cannot launch in passthrough |
+| Security.2 minimum permissions | Met | The patched APK asks for none |
+| Tracking.1 play modes | **Bill** | Select Sitting and Standing |
+| Tracking.2 input modes | **Bill** | Select Touch controllers only |
+| Input.4 focus aware | Met | Keeps drawing, hides controllers and ignores input behind a system menu |
+| Input.7, Input.8 hand tracking | Does not apply | Not offered. If controllers are put down, the game waits and asks for them |
+| Privacy.1 policy URL | **Bill** | The page is ready and goes live with the site. It must be managed by Bill's organization |
+| Privacy.2–4 collection, use, deletion | Met | Checked against the code; a test fails if the game saves something the page does not list |
+| Privacy.5 data protection checks | **Bill** | Completed in the Dashboard |
+| Content.1–2 content and matching metadata | Met | The draft describes only what is in the game. Meta decides |
+| Content.3 user content reporting | Does not apply | No user content |
+| Publishing.1 website | Met once live | |
+| Publishing.2 support link | **Bill** | |
+| Publishing.3 terms of service | Does not apply | None, and only checked if present |
+| Publishing.4–8 names, descriptions, keywords, brands | Met | Draft above; no Meta brand names in it |
+| Asset.1, 2, 5, 6, 9 artwork | **Bill** | Not made yet |
+| Asset.7 trailer under 2 minutes | Does not apply | Trailer is optional |
+| Ads.1–7 | Does not apply | No ads |
+| Streaming.2–4 | Does not apply | Nothing is streamed |
 
-### Performance
+### Recommended
 
-| VRC | Required | Status |
-| --- | --- | --- |
-| Performance.1 refresh rate | Yes | Quest mode uses simple unlit meshes, no post-process, framebuffer scale 0.8. Must be measured on Quest 2 (72 Hz) with OVR Metrics. |
-| Performance.3 head-tracked frames within 4 s or VR loader | Yes | Packaged immersive PWA auto-enters WebXR. First load still depends on hosting. Offline cache helps repeat launches. |
+Done: Functional.10 no head-locked menus, Accessibility.1 playable without sound, Accessibility.4 one controller, Accessibility.7 turning without moving the head, Accessibility.9 playable from a fixed position. Not done: Audio.1 spatial sound, Accessibility.5 brightness setting, Accessibility.6 color blindness options, Accessibility.8 teleport walking, Input.1 menu button (the Browser keeps it; B and Y open the menu instead).
 
-### Functional
+## What only Bill can do
 
-| VRC | Required | Status |
-| --- | --- | --- |
-| Functional.1 install and run without crash | Yes | Needs sideload proof on Quest 2. |
-| Functional.2 pause when OS pauses | Yes | Quest mode pauses the maze when the XR session is not visible. |
-| Functional.3 not stuck | Yes | Dead-end cards, Home, and panel buttons. Star Tower crank drag is limited in VR. |
-| Functional.4 do not lose user data | Yes | Progress is in localStorage; SW caches files. Clearing site data deletes progress, which the privacy page explains. |
-| Functional.5 positional + orientation tracking | Yes | WebXR local-floor pose drives the camera. |
-| Functional.6 no other-platform headsets/controllers | Yes | In-game art does not show other VR brands. Store art must follow the same rule. |
-| Functional.9 reset forward orientation | Yes | Left menu / left stick click recenters. |
-| Functional.12 multiple entitled users | Yes | Local save is per browser profile on the headset. |
-| Functional.14 passthrough launch | Yes | Night Run is a dark maze, not a passthrough app. Confirm Dashboard launch setting. |
-
-### Security, tracking, input
-
-| VRC | Required | Status |
-| --- | --- | --- |
-| Security.2 minimum permissions | Yes | Night Run requests no extra Android permissions. Bubblewrap project must stay that way. |
-| Tracking.1 sitting/standing/roomscale metadata | Yes | Standing + snap turn. Bill selects this in Dashboard. |
-| Tracking.2 input modes | Yes | Touch controllers. Hands are not a supported input mode. |
-| Input.4 focus-aware | Yes | Session visibility pause. Continue rendering while unfocused still needs a headset check. |
-| Input.7 / Input.8 hand tracking | Yes if hands supported | Hands are not supported; controllers only. |
-
-### Privacy, content, publishing, assets, ads
-
-| VRC | Required | Status |
-| --- | --- | --- |
-| Privacy.1–4 policy URL, collection, use, deletion | Yes | Draft page is in the repo. It is live only after Pages deploy. Bill’s org must own the listing URL. |
-| Privacy.5 data protection checks | Yes | Bill completes Dashboard data checks. |
-| Content.1–2 content guidelines and matching metadata | Yes | Listing draft matches the maze. |
-| Content.3 UGC reporting | Yes if UGC | No user-generated content. |
-| Publishing.1 website URL | Yes | Night Run URL above. |
-| Publishing.2–3 support / TOS if present | Yes | Bill supplies support. No TOS page yet. |
-| Publishing.4–8 name, descriptions, keywords, Meta brand use | Yes | Draft copy above. Do not put Meta logos in the listing. |
-| Asset.1 logo transparent | Yes | Bill’s store logo. |
-| Asset.2 cover branding, no extra banners | Yes | Bill’s covers. |
-| Asset.5 screenshots from the real app | Yes | Capture five Quest screenshots after sideload. |
-| Asset.6 no other-platform hardware in assets | Yes | Same as Functional.6. |
-| Asset.7 trailer ≤ 2 min | Yes if trailer | Optional. |
-| Ads.1–7 | Yes | Night Run has no ads. |
-
-Recommended items such as spatial audio, 85% render scale, and one-hand play are not claimed as done.
-
-## Steps only Bill can do
-
-1. Create or sign in to a Meta developer account and organization at [developers.meta.com](https://developers.meta.com/).
-2. Accept the Developer Distribution Agreement if Dashboard asks.
-3. Create the Night Run app in Developer Dashboard and note the Application ID.
-4. Merge / deploy this work so the manifest, icons, privacy page, and maze are live on HTTPS.
-5. Publish Digital Asset Links at the **origin root**.
-6. Create and back up the signing keystore. Do not put it in git.
-7. Run Bubblewrap, sideload, and play on the Quest 2.
-8. Capture store art and five screenshots from that headset session.
-9. Fill listing fields, IARC, age group, privacy URL, and support contact.
-10. Upload the signed APK to a release channel, then submit for review when ready.
-
-This repo does not create those accounts, upload a build, or submit the app.
+1. Play it on the Quest 2 and work through the headset list above.
+2. Merge the pull request so the site, manifest and privacy page go live.
+3. Create the signing key and back it up.
+4. Publish the asset links file at the root of the site.
+5. Create a [Meta developer account](https://developers.meta.com/) and organization, verify it, and accept the distribution agreement.
+6. Create the app in the Developer Dashboard. Then run `project` again with `--app-id <that id>` and rebuild.
+7. Supply a support email or page.
+8. Make the store artwork, and capture five screenshots in the headset.
+9. Complete the rating questionnaire, age group and Data Use Checkup.
+10. Upload to a test channel first, install from there, then submit for review.

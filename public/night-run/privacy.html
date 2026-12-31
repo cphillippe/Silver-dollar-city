@@ -15,34 +15,38 @@
 <body>
   <main>
     <h1>Privacy Policy</h1>
-    <p>This Privacy Policy is for <strong>Night Run</strong>, the Silver City night maze, including Quest mode on Meta Quest. It describes what the game stores and what it does not collect. Last updated 31 December 2026.</p>
+    <p>This Privacy Policy is for <strong>Night Run</strong>, the Silver City night maze, including Quest mode on Meta Quest. Last updated 31 December 2026.</p>
 
-    <h2>Who this covers</h2>
-    <p>Night Run is a single-player maze. It does not create accounts, ask for a name or email, or show ads.</p>
+    <h2>The short version</h2>
+    <p>Night Run has no accounts, ads, purchases, chat or analytics. The developer does not collect, receive or sell any information about you. Your progress stays on your own device.</p>
 
-    <h2>What data the app collects</h2>
-    <p>Night Run does not send gameplay data to a developer server. The maze code has no analytics, advertising, or tracking SDK.</p>
-    <p>The game stores progress only on the device, in the browser’s <code>localStorage</code>:</p>
+    <h2>What is saved on your device</h2>
+    <p>The game saves these items in the browser’s <code>localStorage</code>. They hold game progress and comfort choices, and nothing that says who you are:</p>
     <ul>
-      <li><code>nightrun.journal.v1</code> — which evidence clues you have found</li>
-      <li><code>nightrun.progress.v1</code> — opened gates, district stars, Star Tower parts, and related maze progress</li>
+      <li><code>nightrun.journal.v1</code>: the evidence clues you have found</li>
+      <li><code>nightrun.progress.v1</code>: opened gates, district stars, Star Tower parts and tries</li>
+      <li><code>nightrun.quest.v1</code>: Quest comfort choices, which are darker edges while walking and turn size</li>
     </ul>
-    <p>Quest mode uses the headset’s WebXR session for head tracking and Touch controller input so you can look around and walk. Those poses stay in the running session. Night Run does not upload them.</p>
-    <p>The maze may play short sounds and, on devices that support it, a brief vibration. That stays on the device.</p>
+    <p>Quest mode also keeps a copy of the game’s own pages, pictures and fonts on the headset, so the maze opens without internet.</p>
 
-    <h2>How the data is used</h2>
-    <p>Local progress is used only to remember your maze finds and stars the next time you open Night Run on the same device and browser. It is not used for advertising, profiling, or sale.</p>
+    <h2>Headset and controller movement</h2>
+    <p>In Quest mode the game reads where your headset is and which way it faces, where your controllers or hands point, and which buttons and sticks you use. It needs these to draw the maze from where you stand and to let you walk and choose things. They are used at that moment, inside the headset, and then discarded. They are not saved, sent anywhere, or used to identify you. The game does not use the cameras, the microphone, eye tracking or a map of your room.</p>
 
-    <h2>Hosting and network</h2>
-    <p>When you play from the website or the packaged Quest app, the headset downloads the maze pages, pictures, and fonts from the host (GitHub Pages for the public web build). The host’s normal web logs may record standard request data such as IP address, as with any website. Night Run itself does not add extra tracking to those requests.</p>
-    <p>After the first visit, a service worker can keep the maze files on the device so Night Run can open offline.</p>
+    <h2>How the saved items are used</h2>
+    <p>Only to remember your clues, stars and comfort choices the next time you play on the same device and browser.</p>
+
+    <h2>Hosting</h2>
+    <p>The game’s files come from GitHub Pages. Like any website host, GitHub may log ordinary request details such as an IP address when files are downloaded. See the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a>. The developer does not get those logs, and the game adds no tracking to the requests.</p>
+    <p>If you install Night Run from the Meta Horizon Store, Meta handles your account and the install under its own privacy policy.</p>
 
     <h2>How to delete your data</h2>
-    <p>To delete Night Run progress, clear site data for this game in the Quest Browser or headset browser settings, or uninstall the packaged app. That removes the local journal and progress keys. Because the developer does not keep a copy of that progress, there is no separate server record to erase.</p>
-    <p>If you have a question about this policy, use the support contact on the Meta Horizon Store listing for Night Run.</p>
+    <p>Clear the site data for <code>cphillippe.github.io</code> in the headset’s Browser settings. The installed app and the Browser share this saved data, so uninstalling the app alone may not remove it. Clearing it also removes Silver City progress saved in the same browser. The developer holds no copy, so there is nothing else to ask for or erase.</p>
 
     <h2>Children</h2>
-    <p>Night Run is a family Bible-story maze. It does not knowingly collect personal information from children. Age group for the Store listing is chosen by the developer at submission.</p>
+    <p>Night Run is made for families. It does not ask anyone, of any age, for personal information.</p>
+
+    <h2>Changes and questions</h2>
+    <p>If what the game saves or collects changes, this page and the date above will be updated. For questions, use the support contact on the Night Run listing in the Meta Horizon Store.</p>
 
     <p><a href="./index.html">Back to Night Run</a></p>
   </main>

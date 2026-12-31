@@ -1,87 +1,156 @@
 #!/usr/bin/env node
 /**
- * Night Run Quest PWA packaging helper.
- * Uses Meta's official @meta-quest/bubblewrap-cli. Does not create, store, or
- * print signing keys. Does not upload or submit to the Horizon Store.
+ * Packages Night Run as a Meta Quest APK with Meta's own @meta-quest/bubblewrap-cli.
  *
- *   node scripts/quest-pwa.mjs            # print the packaging commands
- *   node scripts/quest-pwa.mjs --check    # verify local manifest + icons
+ *   node scripts/quest-pwa.mjs                       show the steps
+ *   node scripts/quest-pwa.mjs project <folder>      write twa-manifest.json there
+ *        [--keystore <file>] [--alias android] [--app-id <Horizon app id>] [--version 1]
+ *   node scripts/quest-pwa.mjs patch <folder>        fix up the Android project after `bubblewrap update`
+ *   node scripts/quest-pwa.mjs assetlinks <SHA-256>  print the Digital Asset Links file for a signing key
+ *
+ * It never creates, reads or prints a key or password, and never uploads anything.
  */
-import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const manifestPath = join(root, 'public/night-run/manifest.webmanifest')
-const liveManifest = 'https://cphillippe.github.io/Silver-dollar-city/night-run/manifest.webmanifest'
-const liveStart = 'https://cphillippe.github.io/Silver-dollar-city/night-run/index.html?quest=1'
-const privacy = 'https://cphillippe.github.io/Silver-dollar-city/night-run/privacy.html'
+const site = process.env.NIGHT_RUN_SITE || 'https://cphillippe.github.io/Silver-dollar-city/night-run/'
+const packageId = 'city.silver.nightrun.quest'
+const cli = '@meta-quest/bubblewrap-cli@1.24.1'
+const targetSdk = 34
+const minSdk = 32
+const headsets = 'quest2|questpro|quest3|quest3s'
 
-function check() {
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-  const need = ['name', 'short_name', 'start_url', 'scope', 'display', 'icons']
-  for (const key of need) {
-    if (!manifest[key]) throw new Error(`manifest missing ${key}`)
-  }
-  if (manifest.display !== 'standalone' && manifest.display !== 'fullscreen') {
-    throw new Error('manifest display must be standalone or fullscreen')
-  }
-  if (!String(manifest.start_url).includes('quest=1')) {
-    throw new Error('start_url must open Night Run in Quest mode')
-  }
-  for (const icon of manifest.icons) {
-    const rel = join(root, 'public/night-run', icon.src)
-    if (!existsSync(rel)) throw new Error(`missing icon ${icon.src}`)
-  }
-  for (const rel of ['public/night-run/sw.js', 'public/night-run/quest.js', 'public/night-run/privacy.html']) {
-    if (!existsSync(join(root, rel))) throw new Error(`missing ${rel}`)
-  }
-  console.log('quest-pwa check: ok')
+function outsideRepo(folder) {
+  if (!folder) throw new Error('Name a folder outside this repo, such as ~/night-run-quest')
+  const path = resolve(folder)
+  if (!relative(root, path).startsWith('..')) throw new Error('Keep the Android project and signing key outside this repo')
+  return path
 }
 
-function printHelp() {
-  console.log(`Night Run Quest packaging (Meta Bubblewrap)
+function project(folder, options) {
+  const path = outsideRepo(folder)
+  const web = JSON.parse(readFileSync(join(root, 'public/night-run/manifest.webmanifest'), 'utf8'))
+  const manifestUrl = new URL('manifest.webmanifest', site)
+  const start = new URL(web.start_url, manifestUrl)
+  const icon = (purpose) => new URL(web.icons.find((entry) => entry.sizes === '512x512' && entry.purpose === purpose).src, manifestUrl).href
+  const version = Number(options.version)
+  if (!Number.isInteger(version) || version < 1) throw new Error('--version must be a whole number, one higher for each upload')
+  const twa = {
+    packageId,
+    applicationId: options['app-id'],
+    host: start.host,
+    name: web.name,
+    launcherName: web.short_name,
+    display: web.display,
+    orientation: web.orientation,
+    themeColor: web.theme_color,
+    themeColorDark: web.theme_color_dark,
+    navigationColor: '#000000',
+    backgroundColor: web.background_color,
+    startUrl: start.pathname + start.search,
+    fullScopeUrl: new URL(web.scope, manifestUrl).href,
+    webManifestUrl: manifestUrl.href,
+    iconUrl: icon('any'),
+    maskableIconUrl: icon('maskable'),
+    enableNotifications: false,
+    splashScreenFadeOutDuration: 300,
+    signingKey: { path: resolve(options.keystore || join(path, 'android.keystore')), alias: options.alias },
+    appVersion: String(version),
+    appVersionName: String(version),
+    appVersionCode: version,
+    fallbackType: 'customtabs',
+    features: {},
+    isMetaQuest: true,
+    horizonOSAppMode: 'immersive',
+    fingerprints: [],
+    additionalTrustedOrigins: [],
+    minSdkVersion: minSdk,
+  }
+  mkdirSync(path, { recursive: true })
+  const file = join(path, 'twa-manifest.json')
+  writeFileSync(file, `${JSON.stringify(twa, null, 2)}\n`)
+  console.log(`Wrote ${file}`)
+}
 
-Live URLs (after this branch is on GitHub Pages):
-  Maze:     ${liveStart}
-  Manifest: ${liveManifest}
-  Privacy:  ${privacy}
+/** Bubblewrap 1.24.1 still targets SDK 32 for Quest and asks for hand tracking, which Night Run cannot be played with. */
+function patch(folder) {
+  const path = outsideRepo(folder)
+  const edit = (file, changes) => {
+    const full = join(path, file)
+    let text = readFileSync(full, 'utf8')
+    for (const [what, find, put, done] of changes) {
+      if (done.test(text)) continue
+      const next = text.replace(find, put)
+      if (next === text) throw new Error(`${file}: could not set ${what}. Bubblewrap's template changed, so set it by hand.`)
+      text = next
+    }
+    writeFileSync(full, text)
+  }
+  edit('app/build.gradle', [
+    ['compile SDK', /compileSdkVersion \d+/, `compileSdkVersion ${targetSdk}`, new RegExp(`compileSdkVersion ${targetSdk}\\b`)],
+    ['target SDK', /targetSdkVersion \d+/, `targetSdkVersion ${targetSdk}`, new RegExp(`targetSdkVersion ${targetSdk}\\b`)],
+  ])
+  edit('app/src/main/AndroidManifest.xml', [
+    ['no hand tracking permission', /\s*<uses-permission android:name="com\.oculus\.permission\.HAND_TRACKING"\s*\/>/, '', /^(?![\s\S]*HAND_TRACKING)/],
+    ['no hand tracking feature', /\s*<uses-feature\s+android:name="oculus\.software\.handtracking"[^>]*\/>/, '', /^(?![\s\S]*software\.handtracking)/],
+    ['headset required', /(android\.hardware\.vr\.headtracking"\s+android:required=)"false"/, '$1"true"', /vr\.headtracking"\s+android:required="true"/],
+    ['install location', /<manifest /, '<manifest android:installLocation="auto" ', /installLocation="auto"/],
+    ['supported headsets', /(<application[\s\S]*?>)/, `$1\n        <meta-data android:name="com.oculus.supportedDevices" android:value="${headsets}" />`, /com\.oculus\.supportedDevices/],
+    ['hidden from recents', /(<activity android:name="LauncherActivity")/, '$1\n            android:excludeFromRecents="true"', /LauncherActivity"\s+android:excludeFromRecents/],
+  ])
+  console.log(`Patched the Android project in ${path}: SDK ${targetSdk}, controllers only, ${headsets.replaceAll('|', ', ')}`)
+}
 
-Do not commit keystores, passwords, or APKs. This script never uploads a build.
+function assetlinks(fingerprint = '') {
+  const sha = fingerprint.toUpperCase()
+  if (!/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(sha)) throw new Error('Pass the SHA-256 line from keytool, like 3B:06:…:8B')
+  const links = JSON.parse(readFileSync(join(root, 'docs/quest-store/assetlinks.template.json'), 'utf8'))
+  links[0].target.package_name = packageId
+  links[0].target.sha256_cert_fingerprints = [sha]
+  console.log(JSON.stringify(links, null, 2))
+}
 
-1. Host the PWA over HTTPS and confirm the manifest URL returns JSON.
-2. Install Meta's CLI (Node 18+):
-     npm install --global @meta-quest/bubblewrap-cli
-     bubblewrap --version
-3. Create an empty folder outside this repo, then init against the LIVE manifest:
-     mkdir -p "$HOME/night-run-quest-pwa" && cd "$HOME/night-run-quest-pwa"
-     bubblewrap init --manifest=${liveManifest} --metaquest
-   Choose:
-     App mode: immersive
-     Package id: city.silver.nightrun.quest   (keep this id for every update)
-     Display: standalone
-     Horizon Billing: no
-     Signing: create or reuse YOUR keystore; store it offline
-4. Digital Asset Links (required; immersive launch fails without them):
-     keytool -list -v -keystore /path/to/your.keystore -alias android
-     bubblewrap fingerprint add <SHA256>
-   Publish the generated assetlinks.json at the ORIGIN root:
-     https://cphillippe.github.io/.well-known/assetlinks.json
-   GitHub project Pages cannot serve that origin-root file from /Silver-dollar-city/.
-   Put it in the cphillippe.github.io user-site repo, or use a custom domain
-   whose /.well-known/assetlinks.json this project can host.
-   A template lives at docs/quest-store/assetlinks.template.json.
-5. Build:
-     bubblewrap build
-   Output: app-release-signed.apk
-6. Sideload on a Quest 2 in developer mode:
-     adb install -r app-release-signed.apk
-   Open Unknown Sources in the headset library.
+function steps() {
+  console.log(`Night Run for Meta Quest, start to finish. Details: docs/quest-store/README.md
 
-See docs/quest-store/README.md for the store checklist and Bill-only steps.
+  npm install --global ${cli}
+  node scripts/quest-pwa.mjs project ~/night-run-quest
+  cd ~/night-run-quest
+
+  # Once only. Keep this file and its password for ever: every update needs the same key.
+  keytool -genkeypair -v -keystore android.keystore -alias android -keyalg RSA -keysize 2048 -validity 10000
+  keytool -list -v -keystore android.keystore -alias android      # copy the SHA256 line
+
+  # In this repo. Publish the output at ${new URL('/.well-known/assetlinks.json', site).href}
+  node scripts/quest-pwa.mjs assetlinks <SHA256>
+
+  # Back in ~/night-run-quest
+  bubblewrap update --skipVersionUpgrade
+  node <this repo>/scripts/quest-pwa.mjs patch ~/night-run-quest
+  bubblewrap build
+  adb install -r app-release-signed.apk
 `)
 }
 
-const arg = process.argv[2]
-if (arg === '--check') check()
-else printHelp()
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    keystore: { type: 'string' },
+    alias: { type: 'string', default: 'android' },
+    'app-id': { type: 'string', default: '0' },
+    version: { type: 'string', default: '1' },
+  },
+})
+const [command, target] = positionals
+try {
+  if (command === 'project') project(target, values)
+  else if (command === 'patch') patch(target)
+  else if (command === 'assetlinks') assetlinks(target)
+  else steps()
+} catch (error) {
+  console.error(error.message)
+  process.exitCode = 1
+}
