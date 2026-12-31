@@ -15,14 +15,14 @@ Everything needed to turn **Night Run**, the Silver City night maze, into an ins
 
 | Control | What it does |
 | --- | --- |
-| Left stick | Walk |
+| Left stick | Push forward to aim, let go to jump. With **Smooth walk** picked in the menu: walk |
 | Right stick left/right | Turn 45° (30° in the menu) |
 | Right stick up/down | Scroll a long card |
-| Trigger | Press a button on a card, or tap a robber, lamp, coin, clue or cracked wall |
+| Trigger | Press a button on a card, or tap a robber, lamp, gate or cracked wall. Hold it to aim a jump |
 | B or Y | Menu: map, journal, comfort choices, start over, Home |
 | Press a stick in | Face forward again |
 
-One controller is enough: its stick walks and turns. Hands can press buttons but cannot walk, so the game asks for controllers.
+One controller is enough: its stick moves and turns. Hands can press buttons but cannot move, so the game asks for controllers.
 
 Leaving VR in the Browser goes to Silver City Home. In the installed app, Home goes to Night Run's own first screen, because Silver City is outside the app and would open in a separate browser window.
 
@@ -84,12 +84,13 @@ If it does not open, or a browser bar shows, the asset links file is missing or 
 
 ## What has been tested, and what has not
 
-`node scripts/check-quest-vr.mjs` plays Quest mode in IWER, Meta's emulator of a Quest 2. It covers walking, turning, walls, leaning into walls, clues, gates, cracked walls, the evidence chain, Star Tower cranks, robbers, being hit, the menu, pausing, winning, leaving, one controller, the installed-app launch and offline play. The APK steps above were also run through to a signed build with a throwaway key against a local copy of the site.
+`node scripts/check-quest-vr.mjs` plays Quest mode in IWER, Meta's emulator of a Quest 2. It covers teleporting, smooth walking, turning, walls, leaning into walls, clues, gates, cracked walls, the evidence chain, Star Tower cranks, robbers, being hit, the menu, pausing, winning, leaving, one controller, the installed-app launch and offline play. The APK steps above were also run through to a signed build with a throwaway key against a local copy of the site.
 
 **Nothing has run on a real headset yet.** Check these there:
 
 - [ ] Steady 72 fps, using OVR Metrics Tool. Look hardest at the hub, the long corridors, and an open Star Tower card
-- [ ] Walking and turning feel comfortable for ten minutes
+- [ ] The teleport arc is easy to aim, and the fade feels right
+- [ ] Teleporting, smooth walking and turning feel comfortable for ten minutes
 - [ ] The smallest text on the clue, journal and Star Tower cards is easy to read
 - [ ] The drawn controllers and pointing rays line up with the real ones
 - [ ] B/Y, stick press, triggers and vibration all work
@@ -114,7 +115,7 @@ If it does not open, or a browser bar shows, the asset links file is missing or 
 | Input | Touch controllers |
 | Headsets | Quest 2, Quest Pro, Quest 3, Quest 3S |
 | Internet | Needed for the first run only |
-| Comfort | Moderate suggested: smooth walking with snap turning |
+| Comfort | Comfortable suggested: teleport and snap turning by default, smooth walking optional |
 | Website | The phone and desktop URL above |
 | Privacy policy | The privacy URL above |
 | Support | **Bill to supply** an email or page |

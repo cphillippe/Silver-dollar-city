@@ -28,6 +28,15 @@ export function playerVisibleChangeTitle(title: string): string | null {
 
 export const CHANGELOG: ChangeNote[] = [
   {
+    version: '1.4.609',
+    title: 'Night Run Quest jumps',
+    when: '2026-12-31',
+    items: [
+      'On a Meta Quest, jump from spot to spot, or pick smooth walking in the menu.',
+      'Hard stays the same.',
+    ],
+  },
+  {
     version: '1.4.608',
     title: 'Night Run Quest mode',
     when: '2026-12-31',
