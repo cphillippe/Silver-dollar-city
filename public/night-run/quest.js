@@ -489,7 +489,7 @@
   const thanks = make('div', { className: 'card', id: 'questThanks' },
     make('div', { className: 'eyebrow', textContent: 'You made it!' }), make('h2', { textContent: 'Thank you for playing!' }),
     make('p', { textContent: 'Night Run is free, all of it. Love it? You can support the makers with a one-time thank-you.' }),
-    make('p', { textContent: 'It adds a gold Supporter badge to your Journal and a thank-you line here.' }),
+    make('p', { textContent: 'Supporters get a gold badge in the Journal and a special thank you here.' }),
     supportBtn, btn('No thanks', 'cbtn2', () => { thanks.style.display = 'none'; }),
     note);
   thanks.style.display = 'none';
