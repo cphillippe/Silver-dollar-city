@@ -38,6 +38,7 @@ function project(folder, options) {
   const icon = (purpose) => new URL(web.icons.find((entry) => entry.sizes === '512x512' && entry.purpose === purpose).src, manifestUrl).href
   const version = Number(options.version)
   if (!Number.isInteger(version) || version < 1) throw new Error('--version must be a whole number, one higher for each upload')
+  if (!/^\d+$/.test(options['app-id'])) throw new Error('--app-id is the number Meta shows for the app in the Developer Dashboard')
   const twa = {
     packageId,
     applicationId: options['app-id'],
@@ -62,7 +63,9 @@ function project(folder, options) {
     appVersionName: String(version),
     appVersionCode: version,
     fallbackType: 'customtabs',
-    features: {},
+    // The Supporter purchase, and the age check Meta requires of a Mixed Ages app. Bubblewrap only adds billing with alphaDependencies on.
+    alphaDependencies: { enabled: true },
+    features: { horizonBilling: { enabled: true, horizonOSAppMode: 'immersive' }, horizonPlatformSDK: { enabled: true } },
     isMetaQuest: true,
     horizonOSAppMode: 'immersive',
     fingerprints: [],
@@ -73,6 +76,7 @@ function project(folder, options) {
   const file = join(path, 'twa-manifest.json')
   writeFileSync(file, `${JSON.stringify(twa, null, 2)}\n`)
   console.log(`Wrote ${file}`)
+  if (options['app-id'] === '0') console.log('No --app-id, so the Supporter purchase and age check will not work in this build. The game will.')
 }
 
 /** Bubblewrap 1.24.1 still targets SDK 32 for Quest and asks for hand tracking, which Night Run cannot be played with. */
@@ -92,6 +96,7 @@ function patch(folder) {
   edit('app/build.gradle', [
     ['compile SDK', /compileSdkVersion \d+/, `compileSdkVersion ${targetSdk}`, new RegExp(`compileSdkVersion ${targetSdk}\\b`)],
     ['target SDK', /targetSdkVersion \d+/, `targetSdkVersion ${targetSdk}`, new RegExp(`targetSdkVersion ${targetSdk}\\b`)],
+    ['64-bit only', /(defaultConfig\s*\{)/, `$1\n        ndk { abiFilters 'arm64-v8a' }`, /abiFilters 'arm64-v8a'/],
   ])
   edit('app/src/main/AndroidManifest.xml', [
     ['no hand tracking permission', /\s*<uses-permission android:name="com\.oculus\.permission\.HAND_TRACKING"\s*\/>/, '', /^(?![\s\S]*HAND_TRACKING)/],
@@ -117,7 +122,7 @@ function steps() {
   console.log(`Night Run for Meta Quest, start to finish. Details: docs/quest-store/README.md
 
   npm install --global ${cli}
-  node scripts/quest-pwa.mjs project ~/night-run-quest
+  node scripts/quest-pwa.mjs project ~/night-run-quest --app-id <App ID from Meta's Developer Dashboard>
   cd ~/night-run-quest
 
   # Once only. Keep this file and its password for ever: every update needs the same key.

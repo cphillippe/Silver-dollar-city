@@ -28,6 +28,15 @@ export function playerVisibleChangeTitle(title: string): string | null {
 
 export const CHANGELOG: ChangeNote[] = [
   {
+    version: '1.4.610',
+    title: 'Night Run Quest thanks',
+    when: '2026-12-31',
+    items: [
+      'The Meta Quest app is free, with an optional thank-you at the end.',
+      'Hard stays the same.',
+    ],
+  },
+  {
     version: '1.4.609',
     title: 'Night Run Quest jumps',
     when: '2026-12-31',

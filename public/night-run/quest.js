@@ -18,6 +18,9 @@
   const PANEL_DIST = 1.5;
   const JITTER = 40; // css px a press may wander before it counts as a drag
   const PREFS = 'nightrun.quest.v1';
+  const SUPPORTER_SKU = 'night_run_supporter'; // must match the add-on's SKU in Meta's Developer Dashboard
+  const SUPPORTER = 'nightrun.supporter.v1';
+  const BILLING = 'https://quest.meta.com/billing';
   const STRIDE = 10; // floats per vertex: position 3, uv 2, layer 1, colour 4
 
   const packaged = 'getDigitalGoodsService' in window || document.referrer.startsWith('android-app://') ||
@@ -103,6 +106,7 @@
     release();
     watcher.disconnect();
     if (menu.style.display !== 'none') closeMenu();
+    thanks.style.display = 'none';
     document.body.classList.remove('quest-on');
     extras.forEach(([, el]) => el.remove());
     updBtns();
@@ -259,6 +263,7 @@
       curS = S; world.key = ''; hits = S.hitsTaken; jump = null;
     }
     takeTween();
+    tickThanks();
     const menuUp = menu.style.display !== 'none';
     const lost = !pads.any;
     quietT = lost ? quietT + dt : 0;
@@ -427,6 +432,8 @@
   const vigBtn = btn('', 'cbtn2', () => { prefs.vignette = !prefs.vignette; savePrefs(); menuLabels(); });
   const snapBtn = btn('', 'cbtn2', () => { prefs.snap = prefs.snap === 45 ? 30 : 45; savePrefs(); menuLabels(); });
   const moveBtn = btn('', 'cbtn2', () => { prefs.move = prefs.move === 'smooth' ? 'teleport' : 'smooth'; savePrefs(); menuLabels(); });
+  const restoreBtn = btn('Restore purchases', 'cbtn2', () => restore());
+  restoreBtn.hidden = true;
   const help = make('p', { className: 'qhelp' });
   const menuLabels = () => {
     moveBtn.textContent = 'Move: ' + (prefs.move === 'smooth' ? 'Smooth walk' : 'Teleport');
@@ -443,6 +450,7 @@
       btn('📖 Journal', 'cbtn2', () => { closeMenu(); if (!topCard()) openJ(); })),
     moveBtn, vigBtn, snapBtn,
     btn('Face forward again', 'cbtn2', () => { closeMenu(); recenter(); }),
+    restoreBtn,
     make('div', { className: 'qrow' },
       btn('↻ Start over', 'cbtn2', () => { closeMenu(); $('rs').onclick(); }),
       btn('🏠 Home', 'cbtn2', () => { closeMenu(); goHome(); })));
@@ -460,8 +468,94 @@
     updBtns();
   }
 
+  // ---------------------------------------------------------------- supporter purchase
+
+  /* Nothing in the game is locked. Only the app installed from the Meta Store can reach this billing service, so in a
+     browser none of this ever shows. The purchase gives a Journal badge and a thank-you line, and the headset
+     remembers it, so both still show offline. */
+  let service = null, price = '', canAsk = false, buying = false, atEnd = false, supporter = false;
+  const badge = make('div', { className: 'qbadge', textContent: '🏅 Gold Supporter' });
+  const endLine = make('p', { className: 'qthank', textContent: '💛 Thank you for supporting Night Run!' });
+  const setSupporter = (on) => {
+    supporter = on;
+    badge.hidden = endLine.hidden = !on;
+    try { if (on) localStorage.setItem(SUPPORTER, '1'); else localStorage.removeItem(SUPPORTER); } catch (e) { /* private mode */ }
+  };
+  try { supporter = localStorage.getItem(SUPPORTER) === '1'; } catch (e) { /* private mode */ }
+  badge.hidden = endLine.hidden = !supporter;
+
+  const supportBtn = btn('', 'cbtn', () => support());
+  const note = make('p', { className: 'qhelp' });
+  const thanks = make('div', { className: 'card', id: 'questThanks' },
+    make('div', { className: 'eyebrow', textContent: 'You made it!' }), make('h2', { textContent: 'Thank you for playing!' }),
+    make('p', { textContent: 'Night Run is free, all of it. Love it? You can support the makers with a one-time thank-you.' }),
+    make('p', { textContent: 'Supporters get a gold badge in the Journal and a special thank you here.' }),
+    supportBtn, btn('No thanks', 'cbtn2', () => { thanks.style.display = 'none'; }),
+    note);
+  thanks.style.display = 'none';
+
+  const owned = async () => (await service.listPurchases()).some((p) => p.itemId === SUPPORTER_SKU);
+
+  async function openStore() {
+    if (!('getDigitalGoodsService' in window)) return;
+    try { service = await window.getDigitalGoodsService(BILLING); } catch (e) { return; }
+    restoreBtn.hidden = false;
+    // Meta wants a Mixed Ages app to ask this at every launch. 1 or CH is a child of 10 to 12, who is never shown the purchase.
+    const age = Promise.resolve().then(() => service.getUserAccountAgeCategory()).catch(() => null);
+    const [group, item, has] = await Promise.all([age,
+      service.getDetails([SUPPORTER_SKU]).then((list) => list.find((d) => d.itemId === SUPPORTER_SKU)).catch(() => null),
+      owned().catch(() => null)]);
+    if (has) setSupporter(true);
+    else if (has === false && item && navigator.onLine) setSupporter(false); // the store is reachable and says no, as after a refund
+    if (!item) return;
+    price = new Intl.NumberFormat(undefined, { style: 'currency', currency: item.price.currency }).format(item.price.value);
+    canAsk = group !== 1 && !/^ch/i.test(group);
+  }
+
+  // At most once per finish, and only over the win card, so closing it carries on exactly as before.
+  function tickThanks() {
+    const end = S.done && shown($('cEnd'));
+    if (end && !atEnd && canAsk && !supporter) {
+      supportBtn.textContent = 'Support · ' + price;
+      note.textContent = 'One payment. Under 18? Ask a parent or guardian first.';
+      thanks.style.display = 'block';
+    }
+    if (!end) thanks.style.display = 'none';
+    atEnd = end;
+  }
+
+  async function support() {
+    if (buying) return;
+    buying = true;
+    note.textContent = 'Opening the store…';
+    let got = false;
+    try {
+      const request = new PaymentRequest([{ supportedMethods: BILLING, data: { sku: SUPPORTER_SKU } }],
+        { total: { label: 'Night Run Supporter', amount: { currency: 'USD', value: '0' } } }); // the store shows the real price
+      const response = await request.show();
+      got = !!(response.details && response.details.purchaseToken);
+      if (got) setSupporter(true);
+      await response.complete(got ? 'success' : 'fail');
+    } catch (e) { /* closed, refused, or already bought */ }
+    got = got || await owned().catch(() => false);
+    buying = false;
+    if (!got) { note.textContent = 'The purchase did not go through. Try again, or just keep playing.'; return; }
+    setSupporter(true);
+    thanks.style.display = 'none';
+    snd(880, 0.3, 'sine', 0.06);
+  }
+
+  async function restore() {
+    try {
+      const has = await owned();
+      if (has) setSupporter(true);
+      toast(has ? '⭐ Supporter badge restored!' : 'No Supporter purchase found.');
+    } catch (e) { toast('Could not reach the store. Try again online.'); }
+  }
+
   const extras = [
-    [$('wrap'), menu],
+    [$('wrap'), menu], [$('wrap'), thanks],
+    [$('jr'), badge, true], [$('cEnd'), endLine, true],
     [$('cEnd'), make('div', { className: 'qgood', textContent: '⭐ Good job! ⭐' }), true],
     [$('cEnd'), btn('🏠 Home', 'cbtn2', () => goHome())],
     [$('cIntro'), help],
@@ -485,6 +579,8 @@
 .quest-on .ftn,.quest-on .ftcap,.quest-on .ftst,.quest-on .ftchip{font-size:17px}.quest-on .ftfrom,.quest-on #ftRes,.quest-on #ftPill{font-size:15px}
 .quest-on #ftTxt{font-size:20px}.quest-on #ftTxt small{font-size:17px}.quest-on #ftMsg h2{font-size:30px}.quest-on #ftMsg p{font-size:22px}
 .qrow{display:flex;gap:12px}.qgood{font-family:var(--serif);font-size:44px;font-weight:700;color:var(--gold);line-height:1.2}
+.qbadge{align-self:flex-start;margin:0 0 10px;padding:8px 22px;border-radius:999px;background:var(--gold);color:#2a1c08;font-weight:700;font-size:22px}
+.qbadge[hidden],.card [hidden]{display:none}.card p.qthank{color:var(--gold);font-weight:700}
 .card p.qhelp{color:var(--gold);font-size:18px!important;margin:14px 0 0}` }));
 
   const goBtn = btn('🥽 Play in Quest', 'cbtn2', () => enter(false));
@@ -504,6 +600,7 @@
 
   function topCard() {
     if (shown(menu)) return menu;
+    if (shown(thanks)) return thanks;
     if (shown($('jr'))) return $('jr');
     if (shown($('mapBig'))) return $('mapBig');
     if (FT.open) return $('cFT');
@@ -1294,5 +1391,7 @@
   window.QUEST = QUEST;
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+  openStore();
+  window.addEventListener('online', openStore);
   if (packaged) enter(true);
 })();

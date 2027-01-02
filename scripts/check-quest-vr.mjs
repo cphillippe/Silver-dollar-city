@@ -31,7 +31,7 @@ for (const [sizes, purpose] of [['192x192', 'any'], ['512x512', 'any'], ['512x51
   const png = readFileSync(join(root, 'public/night-run', icon.src))
   assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes, `${icon.src} really is ${sizes}`)
 }
-for (const path of ['docs/quest-store/README.md', 'docs/quest-store/assetlinks.template.json', 'scripts/quest-pwa.mjs']) {
+for (const path of ['docs/quest-store/README.md', 'docs/quest-store/dashboard-guide.md', 'docs/quest-store/assetlinks.template.json', 'scripts/quest-pwa.mjs']) {
   assert.ok(existsSync(join(root, path)), path)
 }
 
@@ -41,6 +41,8 @@ assert.equal(night.match(/<script/g).length, 1, 'the CSP hash covers the one inl
 
 const quest = text('public/night-run/quest.js')
 const privacy = text('public/night-run/privacy.html')
+const sku = quest.match(/SUPPORTER_SKU = '([\w.-]+)'/)[1]
+assert.ok(text('docs/quest-store/dashboard-guide.md').includes(`\`${sku}\``), 'the guide gives the same SKU as the game')
 const stored = [...`${night}\n${quest}`.matchAll(/'(nightrun\.[a-z]+\.v\d+)'/g)].map((match) => match[1])
 assert.ok(stored.length >= 3)
 for (const key of new Set(stored)) assert.ok(privacy.includes(key), `the privacy page lists ${key}`)
@@ -57,6 +59,8 @@ assert.doesNotMatch(`${night}\n${quest}`, /XMLHttpRequest|sendBeacon|WebSocket|\
   assert.equal(twa.fullScopeUrl, 'https://cphillippe.github.io/Silver-dollar-city/night-run/')
   assert.equal(twa.horizonOSAppMode, 'immersive')
   assert.equal(twa.appVersionCode, 3)
+  assert.ok(twa.alphaDependencies.enabled && twa.features.horizonBilling.enabled && twa.features.horizonPlatformSDK.enabled, 'the app can take the Supporter purchase and ask the age group')
+  assert.throws(() => run('project', folder, '--app-id', 'night-run'), /--app-id is the number/)
   assert.throws(() => run('project', join(root, 'night-run-quest')), /outside this repo/)
   const print = Array(32).fill('AB').join(':')
   const [link] = JSON.parse(run('assetlinks', print))
@@ -197,6 +201,52 @@ function driver(page) {
     return arc
   }
   return { frames, probe, engine, stick, snap, pointAt, trigger, card, press, stand, turn, walk, jump }
+}
+
+// Stands in for Meta's billing, which only answers inside the app installed from the store.
+function fakeStore() {
+  const sku = 'night_run_supporter', up = () => { if (window.STORE.down) throw new Error('offline') }
+  window.getDigitalGoodsService = async (url) => {
+    if (url !== 'https://quest.meta.com/billing') throw new Error('unknown billing')
+    return {
+      getDetails: async () => { up(); return window.STORE.missing ? [] : [{ itemId: sku, title: 'Supporter', price: { currency: 'USD', value: '4.99' } }] },
+      listPurchases: async () => { up(); return window.STORE.owned ? [{ itemId: sku, purchaseToken: 't' }] : [] },
+      getUserAccountAgeCategory: async () => { if (window.STORE.age === null) throw new Error('no age'); return window.STORE.age },
+    }
+  }
+  window.PaymentRequest = class {
+    constructor([method]) { this.ask = { method: method.supportedMethods, sku: method.data.sku } }
+    async show() {
+      if (window.STORE.pay === 'close') throw new DOMException('closed', 'AbortError')
+      if (window.STORE.pay === 'fail') return { details: {}, complete: async (how) => { window.STORE.completed = how } }
+      window.STORE.asked = this.ask
+      window.STORE.owned = true
+      return { details: { purchaseToken: 't' }, complete: async (how) => { window.STORE.completed = how } }
+    }
+  }
+}
+
+// Takes the hurt man into the inn and pays, which is the last thing before the win card.
+async function finishGame(vr) {
+  const inn = await vr.engine(() => {
+    S.phase = 2; S.tv++
+    const i = [0, 1, 2, 3].find((d) => open(INN.x - DX[d], INN.y - DY[d]))
+    return { x: INN.x - DX[i], y: INN.y - DY[i], dir: i }
+  })
+  await vr.stand(inn.x, inn.y, inn.dir)
+  await vr.snap('inn')
+  await vr.stick('left', 0, -1)
+  await vr.card('cStory')
+  await vr.stick('left', 0, 0)
+  await vr.frames(8)
+  await vr.snap('story')
+  await vr.press('storyB')
+  await vr.card('cInn')
+  await vr.frames(8)
+  await vr.snap('inn-card')
+  await vr.press('payB')
+  await vr.card('cStory')
+  await vr.press('storyB')
 }
 
 // Noise from the test's own polling, and from the bare dev server, while the page leaves for Home.
@@ -661,31 +711,15 @@ try {
 
   // ---- helping the man, the inn, and winning
 
-  const inn = await vr.engine(() => {
-    S.phase = 2; S.tv++
-    const i = [0, 1, 2, 3].find((d) => open(INN.x - DX[d], INN.y - DY[d]))
-    return { x: INN.x - DX[i], y: INN.y - DY[i], dir: i }
-  })
-  await vr.stand(inn.x, inn.y, inn.dir)
-  await vr.snap('inn')
-  await vr.stick('left', 0, -1)
-  await vr.card('cStory')
-  await vr.stick('left', 0, 0)
-  await vr.frames(8)
-  await vr.snap('story')
-  await vr.press('storyB')
-  await vr.card('cInn')
-  await vr.frames(8)
-  await vr.snap('inn-card')
-  await vr.press('payB')
-  await vr.card('cStory')
-  await vr.press('storyB')
+  await finishGame(vr)
   await vr.card('cEnd')
   await vr.frames(12)
   await vr.snap('win')
   now = await vr.probe()
   assert.match(await page.locator('#cEnd').innerText(), /Good job!/)
   assert.ok(now.panel.hits.some((h) => h.text.includes('Home')))
+  assert.doesNotMatch(await page.locator('#wrap').innerText(), /support|purchase/i, 'the browser version never mentions a purchase')
+  assert.ok(await page.locator('.qbadge, .qthank, #questThanks button, #questMenu button:text("Restore")').evaluateAll((els) => els.length === 5 && els.every((el) => !el.offsetParent)))
   assert.deepEqual(errors, [])
   // The page leaves for Silver City Home part way through the press.
   await Promise.all([page.waitForURL(`${base}/`), vr.press('Home').catch(() => {})])
@@ -758,6 +792,153 @@ try {
     near((await vr.probe()).gaze, Math.PI / 2, 0.01, 'and faces the first road again')
     assert.deepEqual(errors, [])
     await context.close()
+  }
+
+  // ---- the app from the Meta Store: everything is free, with one optional thank-you at the finish
+
+  {
+    const openApp = async (store = {}, init = '') => {
+      const opened = await openPage({ init: `window.STORE = ${JSON.stringify({ owned: false, age: 3, pay: 'ok', ...store })}; (${fakeStore})(); localStorage.setItem('nightrun.quest.v1', '{"move":"smooth"}'); ${init}` })
+      const vr = driver(opened.page)
+      await opened.page.waitForFunction(() => window.QUEST?.active, null, { timeout: 8000 })
+      await vr.card('cIntro')
+      await opened.page.waitForTimeout(100)
+      return { ...opened, vr }
+    }
+    const menu = async (vr) => {
+      await vr.engine(() => XRD.controllers.right.updateButtonValue('b-button', 1))
+      await vr.frames(3)
+      await vr.engine(() => XRD.controllers.right.updateButtonValue('b-button', 0))
+      await vr.card('questMenu')
+    }
+    const win = async (vr) => {
+      await vr.engine(() => { S.robbers.length = 0 })
+      await finishGame(vr)
+    }
+    const offer = (page) => page.evaluate(() => document.getElementById('questThanks').style.display === 'block')
+    const saved = (page) => page.evaluate(() => localStorage.getItem('nightrun.supporter.v1'))
+    const shows = (page, selector) => page.locator(selector).evaluate((el) => !el.hidden)
+
+    // Playing it all without buying.
+    let app = await openApp()
+    await app.vr.press('go')
+    await app.vr.card(null)
+    await app.page.evaluate(() => { window.offers = 0; new MutationObserver(() => { if (questThanks.style.display === 'block') offers++ }).observe(questThanks, { attributes: true }) })
+    for (const [x, y] of await app.vr.engine(() => Object.keys(ARTK).map((key) => key.split(',').map(Number)))) {
+      await app.vr.engine(([cx, cy]) => { Object.assign(S, { px: cx + 0.5, py: cy + 0.5, x: cx, y: cy, tw: null, lastArr: '' }) }, [x, y])
+      await app.vr.frames(2)
+      assert.equal(await app.page.evaluate(() => window.offers), 0, 'no clue, in any district, leads to a purchase')
+      await app.vr.engine(() => { document.querySelectorAll('.card').forEach((el) => { el.style.display = 'none' }); S.paused = false })
+    }
+    await win(app.vr)
+    await app.vr.card('questThanks')
+    await app.vr.frames(8)
+    await app.vr.snap('thanks')
+    const words = await app.page.locator('#questThanks').innerText()
+    for (const part of [/Thank you for playing/, /\$4\.99/, /one-time/, /Night Run is free/, /Ask a parent/]) assert.match(words, part)
+    await app.vr.press('No thanks')
+    await app.vr.card('cEnd')
+    await app.vr.frames(20)
+    assert.ok(!(await offer(app.page)), 'No thanks is the end of it')
+    assert.equal(await app.page.evaluate(() => window.STORE.asked), undefined, 'and nothing was charged')
+    assert.ok(!(await shows(app.page, '.qthank')))
+    await app.vr.press('keepB')
+    await app.vr.card(null)
+    await app.vr.frames(10)
+    assert.equal(await app.page.evaluate(() => window.offers), 1, 'one finish, one offer')
+    await menu(app.vr)
+    await app.vr.press('Restore')
+    await app.vr.frames(4)
+    assert.match((await app.vr.probe()).toast, /No Supporter purchase found/)
+    await app.vr.snap('restore')
+    await app.vr.press('Journal')
+    await app.vr.card('jr')
+    assert.ok(!(await shows(app.page, '.qbadge')))
+    await app.vr.press('jx')
+    await app.vr.card(null)
+
+    // The next finish may ask again. Closing the store and a failed payment both leave the player free to go on.
+    await menu(app.vr)
+    await app.vr.press('Start over')
+    await app.vr.card(null)
+    await win(app.vr)
+    await app.vr.card('questThanks')
+    for (const pay of ['close', 'fail']) {
+      await app.page.evaluate((how) => { window.STORE.pay = how }, pay)
+      await app.vr.press('Support')
+      await app.vr.frames(6)
+      assert.match(await app.page.locator('#questThanks').innerText(), /did not go through/)
+      assert.equal(await saved(app.page), null)
+    }
+    await app.page.evaluate(() => { window.STORE.pay = 'ok' })
+    await app.vr.press('Support')
+    await app.vr.card('cEnd')
+    await app.vr.frames(8)
+    await app.vr.snap('supporter-win')
+    assert.deepEqual(await app.page.evaluate(() => window.STORE.asked), { method: 'https://quest.meta.com/billing', sku: 'night_run_supporter' })
+    assert.equal(await app.page.evaluate(() => window.STORE.completed), 'success')
+    assert.ok(await shows(app.page, '.qthank'), 'the finish screen says thank you')
+    assert.equal(await saved(app.page), '1')
+    await app.vr.press('keepB')
+    await app.vr.card(null)
+    await menu(app.vr)
+    await app.vr.press('Journal')
+    await app.vr.card('jr')
+    await app.vr.frames(8)
+    await app.vr.snap('supporter-journal')
+    assert.ok(await shows(app.page, '.qbadge'), 'the Journal has the badge')
+    assert.deepEqual(app.errors, [])
+    await app.context.close()
+
+    // A supporter keeps the badge with no connection, and is never asked again.
+    const remembered = "if (!sessionStorage.seen) { sessionStorage.seen = 1; localStorage.setItem('nightrun.supporter.v1', '1') }"
+    for (const [name, store, init, keeps] of [
+      ['store out of reach', { down: true }, '', true],
+      ['offline with an empty answer', {}, "Object.defineProperty(navigator, 'onLine', { value: false })", true],
+      ['still owned', { owned: true }, '', true],
+      ['refunded', {}, '', false],
+    ]) {
+      app = await openApp(store, remembered + ';' + init)
+      assert.equal(await shows(app.page, '.qbadge'), keeps, name)
+      assert.equal(await saved(app.page), keeps ? '1' : null, name)
+      await app.vr.press('go')
+      await app.vr.card(null)
+      await win(app.vr)
+      await app.vr.card(keeps ? 'cEnd' : 'questThanks')
+      assert.deepEqual(app.errors, [], name)
+      await app.context.close()
+    }
+
+    // Restoring a purchase that the launch check could not see.
+    app = await openApp({ owned: true, down: true })
+    assert.ok(!(await shows(app.page, '.qbadge')))
+    await app.vr.press('go')
+    await app.vr.card(null)
+    await menu(app.vr)
+    await app.vr.press('Restore')
+    await app.vr.frames(4)
+    assert.match((await app.vr.probe()).toast, /Could not reach the store/)
+    await app.page.evaluate(() => { window.STORE.down = false })
+    await app.vr.press('Restore')
+    await app.vr.frames(4)
+    assert.match((await app.vr.probe()).toast, /badge restored/)
+    assert.ok(await shows(app.page, '.qbadge'))
+    assert.equal(await saved(app.page), '1')
+    await app.context.close()
+
+    // Children of 10 to 12 are not asked. A failed age check, or a product the store does not know, never stops the game.
+    for (const [name, store, asks] of [
+      ['child', { age: 1 }, false], ['child, as a word', { age: 'CH' }, false], ['teen', { age: 2 }, true],
+      ['age check failed', { age: null }, true], ['no such product', { missing: true }, false],
+    ]) {
+      app = await openApp(store)
+      await app.vr.press('go')
+      await app.vr.card(null)
+      await win(app.vr)
+      await app.vr.card(asks ? 'questThanks' : 'cEnd')
+      assert.deepEqual(app.errors, [], name)
+      await app.context.close()
+    }
   }
 
   // ---- the built site: offline play, and nothing extra for Silver City Home
